@@ -127,10 +127,8 @@ void le_animation_system_update_animations(le_animation_system_addr system_addr,
       return;
     };
     if (animation->flag_finished) {
-      le_animation_remove((le_animation_addr) {
-          .system_index = system_addr,
-          .animation_index = i
-        });
+      TraceLog(LOG_DEBUG, "Some animation finished!");
+      le_animation_remove(animation->addr);
     }
   }
 }
@@ -285,7 +283,7 @@ le_animation_addr le_animation_create(le_animation_system_addr system_addr) {
   if (!animation_system->animations) {
     animation_system->animations = (le_animation*) le_malloc(sizeof(le_animation) * 1);
     animation_system->capacity = 1;
-    animation_system->count = 0;
+    animation_system->count = 1;
     new_animation_index = 0;
     created = 1;
   }
@@ -310,8 +308,8 @@ le_animation_addr le_animation_create(le_animation_system_addr system_addr) {
       animation_system->capacity = new_capacity;
     }
     new_animation_index = animation_system->count;
+    animation_system->count++;
   }
-  animation_system->count++;
 
   addr.animation_index = new_animation_index;
   le_animation_get(addr)->addr = addr;

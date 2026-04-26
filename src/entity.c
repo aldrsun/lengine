@@ -285,7 +285,7 @@ le_entity *le_entity_create(le_entity_context_addr entity_context_addr) {
   if (!entity_context->entities) {
     entity_context->entities = (le_entity*) le_malloc(sizeof(le_entity) * 1);
     entity_context->capacity = 1;
-    entity_context->count = 0;
+    entity_context->count = 1;
     entity_addr.entity_index = 0;
     created = 1;
   }
@@ -311,9 +311,8 @@ le_entity *le_entity_create(le_entity_context_addr entity_context_addr) {
     }
 
     entity_addr.entity_index = entity_context->count;
+    entity_context->count ++;
   }
-
-  entity_context->count ++;
 
   le_entity *entity = &entity_context->entities[entity_addr.entity_index];
   le_entity_zero_init(entity);

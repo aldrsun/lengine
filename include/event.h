@@ -7,7 +7,7 @@
 #include "address.h"
 #include "custom_data.h"
 
-#define LE_EVENT_COUNT 6
+#define LE_EVENT_MAX_EVENT_TYPES 256
 #define LE_EVENT_QUEUE_CAPACITY 1000
 
 // EVENT TYPES AND DATA
@@ -19,6 +19,8 @@ typedef enum {
   LE_EVENT_MOUSE_RELEASE,
   LE_EVENT_MOUSE_DRAG,
   LE_EVENT_KEYBOARD,
+
+  LE_EVENT_CORE_SIZE
 } le_event_type;
 
 // EVENT SYSTEM ARCHITECTURE
@@ -43,7 +45,7 @@ typedef struct {
   int flag_deleted;
   size_t event_queue_count;
   le_event event_queue[LE_EVENT_QUEUE_CAPACITY];
-  le_event_channel event_channels[LE_EVENT_COUNT];
+  le_event_channel event_channels[LE_EVENT_MAX_EVENT_TYPES];
 } le_event_system;
 
 typedef struct {

@@ -2,27 +2,38 @@
 #define LE_KEYBOARD_H
 
 #include "address.h"
+#include "event.h"
+#include <raylib.h>
 
-/* TODO : Create and handle keyboard events from here.
-   ... or think different.
-   Use keybindings / actions.
-   Check binded keys for pressed released etc.
-   and then call callbacks based on that.
-   This will be a separate thing than levent.
-   Maybe combine both; define events, check binded keys,
-   trigger events based on that.
-   So user of the library may need to modify events enum etc.
-   is this a good practice?
-   maybe separate internal events and user defined events.
- */
+#define LE_KEYBOARD_MAX_BINDINGS 256
+
+typedef enum {
+  LE_KEY_STATE_NULL,
+  LE_KEY_STATE_PRESSED,
+  LE_KEY_STATE_RELEASED,
+  LE_KEY_STATE_DOWN
+} le_keyboard_key_state;
+
+typedef struct {
+  KeyboardKey key;
+  le_keyboard_key_state key_state;
+  le_event_type event_type; // keyboard events will have NULL data (so with data type void*).
+} le_keyboard_key_binding;
 
 typedef struct {
   le_event_system_addr active_system;
+  size_t binding_count;
+  le_keyboard_key_binding bindings[LE_KEYBOARD_MAX_BINDINGS];
 } le_keyboard_events_state;
 
 extern le_keyboard_events_state le_keyboard_events_manager;
 
 void le_keyboard_events_set_system(le_event_system_addr system_addr);
+
+void le_keyboard_binding_add(KeyboardKey key, le_keyboard_key_state key_state, le_event_type event_type);
+int le_keyboard_binding_fing(KeyboardKey key, le_keyboard_key_state key_state, le_event_type event_type);
+void le_keyboard_binding_remove(KeyboardKey key, le_keyboard_key_state key_state, le_event_type event_type);
+
 void le_keyboard_events_dispacth();
 
 #endif // LE_KEYBOARD_H

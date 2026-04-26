@@ -1,6 +1,7 @@
 #include "lengine.h"
 #include "animation.h"
 #include "event.h"
+#include "keyboard.h"
 #include "mouse.h"
 #include "renderer.h"
 #include "scene.h"
@@ -20,6 +21,7 @@ void le_initialize(int width, int height, const char* title, le_render_system_ad
   active_ui_system_addr = ui_system_addr;
   le_mouse_events_set_system(event_system_addr);
   le_ui_listeners_register(event_system_addr);
+  le_keyboard_events_set_system(event_system_addr);
   InitWindow(width, height, title);
 }
 
@@ -32,6 +34,7 @@ void le_run() {
     le_ui_system_apply_element_remove(active_ui_system_addr);
     le_event_update();
     le_mouse_events_dispatch();
+    le_keyboard_events_dispacth();
     le_event_system_events_handle(active_event_system_addr);
     le_animation_system_update_animations(active_animation_system_addr, dt);
     if (WindowShouldClose()) {

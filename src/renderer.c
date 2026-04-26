@@ -327,7 +327,7 @@ le_renderable_addr le_renderable_create(le_render_context_addr context_addr) {
     .system_index = context_addr.system_index,
     .context_index = context_addr.context_index,
   };
-  int renderable_created = 0;
+  int created = 0;
 #ifdef LE_DEBUG
   if (le_render_manager.count <= context_addr.system_index) {
     le_error_out_of_bounds("render system");
@@ -344,12 +344,12 @@ le_renderable_addr le_renderable_create(le_render_context_addr context_addr) {
   if (!context->renderables) {
     context->renderables = (le_renderable*) le_malloc(sizeof(le_renderable) * 1);
     context->capacity = 1;
-    context->count = 0;
+    context->count = 1;
     renderable_addr.renderable_index = 0;
-    renderable_created = 1;
+    created = 1;
   }
 
-  if (!renderable_created) {
+  if (!created) {
     for (size_t i = 0; i < context->count; i ++) {
       if (context->renderables[i].flag_deleted) {
         le_renderable_zero_init(&context->renderables[i]);
@@ -358,7 +358,7 @@ le_renderable_addr le_renderable_create(le_render_context_addr context_addr) {
     }
   }
 
-  if (!renderable_created) {
+  if (!created) {
     if (context->capacity <= context->count) {
       size_t new_capacity = context->capacity * 2;
       context->renderables = (le_renderable*) le_realloc(
@@ -367,12 +367,10 @@ le_renderable_addr le_renderable_create(le_render_context_addr context_addr) {
                                                          );
       context->capacity = new_capacity;
     }
+    renderable_addr.renderable_index = context->count;
+    context->count ++;
   }
 
-  if (!renderable_created) {
-    renderable_addr.renderable_index = context->count;
-  }
-  context->count ++;
 
   le_renderable *renderable = &context->renderables[renderable_addr.renderable_index];
   le_renderable_zero_init(renderable);

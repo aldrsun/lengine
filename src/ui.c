@@ -300,7 +300,7 @@ le_ui_element_addr le_ui_element_create(le_ui_context_addr context_addr) {
   if (!ui_context->elements) {
     ui_context->elements = (le_ui_element*) le_malloc(sizeof(le_ui_element) * 1);
     ui_context->capacity = 1;
-    ui_context->count = 0;
+    ui_context->count = 1;
     ui_element_addr.element_index = 0;
     created = 1;
   }
@@ -328,9 +328,8 @@ le_ui_element_addr le_ui_element_create(le_ui_context_addr context_addr) {
     }
 
     ui_element_addr.element_index = ui_context->count;
+    ui_context->count ++;
   }
-
-  ui_context->count ++;
 
   le_ui_element *element = &ui_context->elements[ui_element_addr.element_index];
   le_ui_element_zero_init(element);
