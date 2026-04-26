@@ -25,12 +25,12 @@ typedef enum {
 
 typedef struct {
   le_event_type type;
-  le_custom_data data;
+  le_data data;
 } le_event;
 
 typedef struct {
   int flag_deleted;
-  void (*callback)(le_custom_data *data);
+  void (*callback)(le_data *data);
 } le_event_listener;
 
 typedef struct {
@@ -64,11 +64,11 @@ void le_event_system_remove(le_event_system_addr system_addr);
 void le_event_system_reset(le_event_system *system);
 void le_event_system_zero_init(le_event_system *system);
 
-le_event_listener_addr le_event_listener_create(le_event_channel_addr channel_addr, void (*callback)(le_custom_data *data));
+le_event_listener_addr le_event_listener_create(le_event_channel_addr channel_addr, void (*callback)(le_data *data));
 void le_event_listener_remove(le_event_listener_addr listener_addr);
 void le_event_listener_zero_init(le_event_listener *listener);
 
-void le_event_dispatch(le_event_channel_addr channel_addr, le_custom_data *data);
+void le_event_dispatch(le_event_channel_addr channel_addr, le_data *data);
 
 void le_event_system_events_handle(le_event_system_addr system_addr);
 void le_event_all_events_handle();

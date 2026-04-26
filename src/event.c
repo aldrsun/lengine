@@ -85,7 +85,7 @@ void le_event_system_zero_init(le_event_system *system) {
   };
 }
 
-le_event_listener_addr le_event_listener_create(le_event_channel_addr channel_addr, void (*callback)(le_custom_data *data)) {
+le_event_listener_addr le_event_listener_create(le_event_channel_addr channel_addr, void (*callback)(le_data *data)) {
   le_event_listener_addr addr = {
     .system_index = channel_addr.system_index,
     .channel_index = channel_addr.channel_index
@@ -172,7 +172,7 @@ void le_event_handle_all_events() {
   }
 }
 
-void le_event_dispatch(le_event_channel_addr channel_addr, le_custom_data *data) {
+void le_event_dispatch(le_event_channel_addr channel_addr, le_data *data) {
 #ifdef LE_DEBUG
   LE_BOUNDS_CHECK(le_event_manager.count <= channel_addr.system_index, "event_system", "event_dispatch");
   LE_BOUNDS_CHECK(LE_EVENT_COUNT <= channel_addr.channel_index, "event_channel", "event_dispatch");
@@ -186,12 +186,12 @@ void le_event_dispatch(le_event_channel_addr channel_addr, le_custom_data *data)
   switch (channel_addr.channel_index) {
   case LE_EVENT_MOUSE_MOVE:
   case LE_EVENT_MOUSE_DRAG:
-    sys->event_queue[sys->event_queue_count].data = (le_custom_data)data->mouse_move;
+    sys->event_queue[sys->event_queue_count].data = (le_data)data->mouse_move;
     break;
   case LE_EVENT_MOUSE_PRESS:
   case LE_EVENT_MOUSE_DOWN:
   case LE_EVENT_MOUSE_RELEASE:
-    sys->event_queue[sys->event_queue_count].data = (le_custom_data)data->mouse_position;
+    sys->event_queue[sys->event_queue_count].data = (le_data)data->mouse_position;
     break;
   }
   sys->event_queue_count ++;

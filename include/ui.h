@@ -11,12 +11,12 @@
 typedef struct {
   int flag_hovered;
   int flag_pressed;
-  le_custom_data callback_hover_data;
-  le_custom_data callback_press_data;
-  le_custom_data callback_drag_data;
-  void (*callback_hover)(le_custom_data *callback_hover_data);
-  void (*callback_press)(le_custom_data *callback_press_data);
-  void (*callback_drag)(le_custom_data *callback_drag_data);
+  le_data callback_hover_data;
+  le_data callback_press_data;
+  le_data callback_drag_data;
+  void (*callback_hover)(le_data *callback_hover_data);
+  void (*callback_press)(le_data *callback_press_data);
+  void (*callback_drag)(le_data *callback_drag_data);
 } le_ui_button;
 
 typedef struct {
@@ -30,12 +30,12 @@ typedef struct {
   Color color_press;
   Color color_foreground;
   char *text;
-  le_custom_data *callback_hover_data;
-  le_custom_data *callback_press_data;
-  le_custom_data *callback_drag_data;
-  void (*callback_hover)(le_custom_data *hover_data);
-  void (*callback_press)(le_custom_data *press_data);
-  void (*callback_drag)(le_custom_data *drag_data);
+  le_data *callback_hover_data;
+  le_data *callback_press_data;
+  le_data *callback_drag_data;
+  void (*callback_hover)(le_data *hover_data);
+  void (*callback_press)(le_data *press_data);
+  void (*callback_drag)(le_data *drag_data);
 } le_ui_button_create_data;
 
 typedef enum {
@@ -147,14 +147,14 @@ extern le_ui_listeners_data le_ui_listeners;
 
 void le_ui_listeners_register(le_event_system_addr event_system);
 
-void le_ui_mouse_move(le_custom_data *event);
-void le_ui_mouse_press(le_custom_data *event);
-void le_ui_mouse_release(le_custom_data *event);
-void le_ui_mouse_drag(le_custom_data *event);
+void le_ui_mouse_move(le_data *event);
+void le_ui_mouse_press(le_data *event);
+void le_ui_mouse_release(le_data *event);
+void le_ui_mouse_drag(le_data *event);
 
-void le_ui_mouse_handle_hover(le_custom_data_mouse_position *mouse_move);
+void le_ui_mouse_handle_hover(le_data_mouse_position *mouse_move);
 
-int le_ui_mouse_is_hovering(le_custom_data_mouse_position *mouse_position, le_ui_element_addr element_addr);
-void le_ui_mouse_hover_element_get(le_custom_data_mouse_position *mouse_position);
+int le_ui_mouse_is_hovering(le_data_mouse_position *mouse_position, le_ui_element_addr element_addr);
+void le_ui_mouse_hover_element_get(le_data_mouse_position *mouse_position);
 
 #endif // LE_UI_H

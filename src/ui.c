@@ -525,14 +525,14 @@ void le_ui_listeners_register(le_event_system_addr event_system) {
   };
 }
 
-void le_ui_mouse_move(le_custom_data *event_data) {
-  le_ui_mouse_handle_hover(&(le_custom_data_mouse_position) {
+void le_ui_mouse_move(le_data *event_data) {
+  le_ui_mouse_handle_hover(&(le_data_mouse_position) {
       event_data->mouse_move.x,
       event_data->mouse_move.y
     });
 }
 
-void le_ui_mouse_press(le_custom_data *event_data) {
+void le_ui_mouse_press(le_data *event_data) {
   le_ui_mouse_hover_element_get(&event_data->mouse_position);
   if (le_ui_event_state.is_hovered_exists) {
     le_ui_event_state.is_pressed_exists = 1;
@@ -544,7 +544,7 @@ void le_ui_mouse_press(le_custom_data *event_data) {
   }
 }
 
-void le_ui_mouse_release(le_custom_data *event_data) {
+void le_ui_mouse_release(le_data *event_data) {
   if (le_ui_event_state.is_pressed_exists) {
     le_ui_element *element = le_ui_element_get(le_ui_event_state.pressed);
 
@@ -570,8 +570,8 @@ void le_ui_mouse_release(le_custom_data *event_data) {
   le_ui_mouse_handle_hover(&event_data->mouse_position);
 }
 
-void le_ui_mouse_drag(le_custom_data *event) {
-  le_custom_data_mouse_move *mouse_drag = (le_custom_data_mouse_move*)&event->mouse_move;
+void le_ui_mouse_drag(le_data *event) {
+  le_data_mouse_move *mouse_drag = (le_data_mouse_move*)&event->mouse_move;
   if (le_ui_event_state.is_pressed_exists && le_ui_element_get(le_ui_event_state.pressed)->is_draggable) {
     switch(le_ui_element_get(le_ui_event_state.pressed)->type) {
     case LE_UI_BUTTON:
@@ -587,7 +587,7 @@ void le_ui_mouse_drag(le_custom_data *event) {
   }
 }
 
-void le_ui_mouse_handle_hover(le_custom_data_mouse_position *mouse_position) {
+void le_ui_mouse_handle_hover(le_data_mouse_position *mouse_position) {
 
   int is_hover_exists_before = le_ui_event_state.is_hovered_exists;
   le_ui_element_addr hovered_before = le_ui_event_state.hovered;
@@ -613,14 +613,14 @@ void le_ui_mouse_handle_hover(le_custom_data_mouse_position *mouse_position) {
   }
 }
 
-int le_ui_mouse_is_hovering(le_custom_data_mouse_position *mouse_position, le_ui_element_addr element_addr) {
+int le_ui_mouse_is_hovering(le_data_mouse_position *mouse_position, le_ui_element_addr element_addr) {
   le_ui_element *element = le_ui_element_get(element_addr);
   if (element->flag_deleted) return 0;
   le_physics_object *physics_object = le_entity_get_physics_object(element->entity);
   return CheckCollisionPointRec((Vector2){mouse_position->x, mouse_position->y}, (Rectangle){physics_object->bounding_box.position.x, physics_object->bounding_box.position.y, physics_object->bounding_box.size.x, physics_object->bounding_box.size.y});
 }
 
-void le_ui_mouse_hover_element_get(le_custom_data_mouse_position *mouse_position) {
+void le_ui_mouse_hover_element_get(le_data_mouse_position *mouse_position) {
   le_ui_event_state.is_hovered_exists = 0;
   le_ui_system *active_system = &le_ui_manager.systems[le_ui_manager.active_system];
   for (size_t icontext = 0; icontext < active_system->count; icontext ++) {
