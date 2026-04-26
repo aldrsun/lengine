@@ -1,0 +1,939 @@
+#include "renderer.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include <raylib.h>
+#include <raymath.h>
+#include <rlgl.h>
+
+#include "animation.h"
+#include "lmemory.h"
+#include "lerror.h"
+#include "container.h"
+
+
+static Matrix RotateYaw(Matrix m, float yaw) {
+  float c = cos(yaw), s = sin(yaw);
+  Matrix ry = {
+    c, 0, s, 0,
+    0, 1, 0, 0,
+    -s, 0, c, 0,
+    0, 0, 0, 1
+  };
+  return MatrixMultiply(m, ry);
+}
+
+static Matrix RotatePitch(Matrix m, float pitch) {
+  float c = cos(pitch), s = sin(pitch);
+  Matrix rx = {
+    1,  0,  0, 0,
+    0,  c, -s, 0,
+    0,  s,  c, 0,
+    0,  0,  0, 1
+  };
+  return MatrixMultiply(m, rx);
+}
+
+
+// CONTAINER FUNCTIONS
+// {
+le_render_system_list le_render_manager;
+
+void le_render_manager_reset() {
+  if (le_render_manager.systems) {
+    for (size_t sindex = 0; sindex < le_render_manager.count; sindex ++) {
+      le_render_system_reset(&le_render_manager.systems[sindex]);
+    }
+    free(le_render_manager.systems);
+    le_render_manager.systems = NULL;
+  }
+}
+
+void le_render_manager_set_active_context(le_render_context_addr context_addr) {
+  #ifdef LE_DEBUG
+  LE_BOUNDS_CHECK(le_render_manager.count <= context_addr.system_index,
+                  "ui_system", "ui_manager_set_active_context");
+  LE_BOUNDS_CHECK(le_render_manager.systems[context_addr.system_index].count <= context_addr.context_index,
+                  "ui_context", "ui_manager_set_active_context");
+#endif // LE_DEBUG
+  le_render_manager.active_context = context_addr;
+}
+
+void le_render_manager_zero_init() {
+  le_render_manager = (le_render_system_list) {
+    .capacity = 0,
+    .count = 0,
+    .systems = 0,
+  };
+}
+le_render_system_addr le_render_system_create() {
+  size_t new_system_index;
+  int created = 0;
+  if (!le_render_manager.systems) {
+    le_render_manager.systems = (le_render_system*) le_malloc(sizeof(le_render_system) * 1);
+    le_render_system_zero_init(&le_render_manager.systems[0]);
+    le_render_manager.capacity = 1;
+    le_render_manager.count = 1;
+    new_system_index = 0;
+    created = 1;
+  }
+
+  for (size_t i = 0; i < le_render_manager.count; i ++) {
+    if (le_render_manager.systems[i].flag_deleted) {
+      le_render_system_zero_init(&le_render_manager.systems[i]);
+      new_system_index = i;
+      created = 1;
+      break;
+    }
+  }
+
+  if (le_render_manager.capacity <= le_render_manager.count) {
+    size_t new_capacity = le_render_manager.capacity * 2;
+    le_render_manager.systems = (le_render_system*) le_realloc(
+                                                               le_render_manager.systems,
+                                                               sizeof(le_render_system) * new_capacity
+                                                               );
+    le_render_manager.capacity = new_capacity;
+  }
+
+  if (!created) {
+    new_system_index = le_render_manager.count;
+  }
+
+  le_render_manager.count ++;
+
+  le_render_system *system = &le_render_manager.systems[new_system_index];
+  le_render_system_zero_init(system);
+  system->camera_3d = (Camera3D) {
+    .fovy = 60,
+    .position = (Vector3) { -1, 1, -1 },
+    .projection = CAMERA_PERSPECTIVE,
+    .target = (Vector3) { 0, 0, 0 },
+    .up = (Vector3) { 0, 1, 0 }
+  };
+  system->camera_2d = (Camera2D) {
+    .offset = (Vector2) { 0, 0 },
+    .rotation = 0,
+    .target = (Vector2) { 0, 0 },
+    .zoom = 1
+  };
+
+  return new_system_index;
+}
+
+void le_render_system_remove(le_render_system_addr system_index) {
+#ifdef LE_DEBUG
+  if (le_render_manager.count <= system_index) {
+    le_error_out_of_bounds("render system");
+    return;
+  }
+#endif
+  le_render_system *render_system = &le_render_manager.systems[system_index];
+  le_render_system_reset(render_system);
+  render_system->flag_deleted = 1;
+}
+
+void le_render_system_reset(le_render_system *render_system) {
+  if (!render_system) {
+    le_error_not_found("render system");
+    return;
+  }
+
+  if (!render_system->render_context) {
+    return;
+  }
+
+  for (size_t i = 0; i < render_system->count; i ++) {
+    le_render_context_reset(&render_system->render_context[i]);
+  }
+
+  free(render_system->render_context);
+  render_system->render_context = NULL;
+}
+
+void le_render_system_zero_init(le_render_system *render_system) {
+  *render_system = (le_render_system) {
+    .count = 0,
+    .capacity = 0,
+    .flag_deleted = 0,
+    .render_context = NULL,
+  };
+}
+
+le_render_context_addr le_render_context_create(le_render_system_addr system_addr, le_render_context_type type) {
+  le_render_context_addr addr = {
+    .system_index = system_addr
+  };
+  int context_created = 0;
+
+  if (le_render_manager.count <= system_addr) {
+    le_error_not_found("render system");
+    le_error_critical("render context create");
+  }
+
+  le_render_system *render_system = &le_render_manager.systems[system_addr];
+
+  if (!render_system->render_context) {
+    render_system->render_context = (le_render_context*) le_malloc(sizeof(le_render_context) * 1);
+    render_system->capacity = 1;
+    render_system->count = 0;
+    addr.context_index = 0;
+    context_created = 1;
+  }
+
+  if (!context_created) {
+    for (size_t i = 0; i < render_system->count; i ++) {
+      if (render_system->render_context[i].flag_deleted) {
+        le_render_context_zero_init(&render_system->render_context[i]);
+        addr.context_index = i;
+        context_created = 1;
+        break;
+      }
+    }
+  }
+
+  if (!context_created) {
+    if (render_system->capacity <= render_system->count) {
+      size_t new_capacity = render_system->capacity * 2;
+      render_system->render_context = (le_render_context*) le_realloc(
+                                                                      render_system->render_context,
+                                                                      sizeof(le_render_context) * new_capacity
+                                                                      );
+      render_system->capacity = new_capacity;
+    }
+    addr.context_index = render_system->count;
+    context_created = 1;
+  }
+
+  render_system->count++;
+  le_render_context *new_context = &render_system->render_context[addr.context_index];
+  le_render_context_zero_init(new_context);
+
+  new_context->type = type;
+
+  return addr;
+}
+
+le_render_context *le_render_context_get(le_render_context_addr context_addr) {
+#ifdef LE_DEBUG
+  LE_BOUNDS_CHECK(le_render_manager.count <= context_addr.system_index,
+                  "render_system", "render_context_get");
+  LE_BOUNDS_CHECK(le_render_manager.systems[context_addr.system_index].count <= context_addr.context_index,
+                  "render_context", "render_context_get");
+#endif // LE_DEBUG
+  return &le_render_manager
+    .systems[context_addr.system_index]
+    .render_context[context_addr.context_index];
+}
+
+void le_render_context_make_active(le_render_context_addr context_addr) {
+  le_render_context *context = le_render_context_get(context_addr);
+  if (context->flag_deleted) {
+    le_error_critical("cant make deleted render context active");
+  }
+  context->flag_render = 1;
+}
+
+void le_render_context_make_deactive(le_render_context_addr context_addr) {
+  le_render_context *context = le_render_context_get(context_addr);
+  if (context->flag_deleted) {
+    le_error_critical("cant make deleted render context deactive");
+  }
+  context->flag_render = 0;
+}
+
+void le_render_context_remove(le_render_context_addr context_addr) {
+#ifdef LE_DEBUG
+  if (le_render_manager.count <= context_addr.system_index) {
+    le_error_out_of_bounds("render system");
+    return;
+  }
+
+  if (le_render_manager.systems[context_addr.system_index].count <= context_addr.context_index) {
+    le_error_out_of_bounds("render context");
+    return;
+  }
+#endif
+  le_render_context *render_context = &le_render_manager
+    .systems[context_addr.system_index]
+    .render_context[context_addr.context_index];
+  le_render_context_reset(render_context);
+  render_context->flag_deleted = 1;
+}
+
+void le_render_context_reset(le_render_context *context) {
+  if (!context) {
+    le_error_not_found("render context");
+    return;
+  }
+
+  if (context->transform_renderable_index) {
+    free(context->transform_renderable_index);
+    context->transform_renderable_index = NULL;
+  }
+
+  if (context->transforms) {
+    free(context->transforms);
+    context->transforms = NULL;
+  }
+
+  if (context->renderables) {
+    free(context->renderables);
+    context->renderables = NULL;
+  }
+}
+
+void le_render_context_zero_init(le_render_context *context) {
+  *context = (le_render_context) {
+    .count = 0,
+    .count_alive = 0,
+    .capacity = 0,
+    .flag_deleted = 0,
+    .flag_render = 0,
+    .renderables = NULL,
+    .transforms_capacity = 0,
+    .transform_renderable_index = NULL,
+    .transforms = NULL
+  };
+}
+
+void le_renderable_reserve(le_render_context_addr context_addr, size_t count) {
+#ifdef LE_DEBUG
+  if (le_render_manager.count <= context_addr.system_index) {
+    le_error_out_of_bounds("render system");
+    le_error_critical("renderable create");
+  }
+
+  if (le_render_manager.systems[context_addr.system_index].count <= context_addr.context_index) {
+    le_error_out_of_bounds("render context");
+    le_error_critical("renderable create");
+  }
+#endif
+  le_render_context *context = &le_render_manager.systems[context_addr.system_index].render_context[context_addr.context_index];
+
+  if (context->capacity < count) {
+    if (context->renderables) {
+      context->renderables = (le_renderable*) le_realloc(context->renderables, count * sizeof(le_renderable));
+    } else {
+      context->renderables = (le_renderable*) le_malloc(count * sizeof(le_renderable));
+    }
+    context->capacity = count;
+  }
+}
+
+le_renderable_addr le_renderable_create(le_render_context_addr context_addr) {
+  le_renderable_addr renderable_addr = {
+    .system_index = context_addr.system_index,
+    .context_index = context_addr.context_index,
+  };
+  int renderable_created = 0;
+#ifdef LE_DEBUG
+  if (le_render_manager.count <= context_addr.system_index) {
+    le_error_out_of_bounds("render system");
+    le_error_critical("renderable create");
+  }
+
+  if (le_render_manager.systems[context_addr.system_index].count <= context_addr.context_index) {
+    le_error_out_of_bounds("render context");
+    le_error_critical("renderable create");
+  }
+#endif
+  le_render_context *context = &le_render_manager.systems[context_addr.system_index].render_context[context_addr.context_index];
+
+  if (!context->renderables) {
+    context->renderables = (le_renderable*) le_malloc(sizeof(le_renderable) * 1);
+    context->capacity = 1;
+    context->count = 0;
+    renderable_addr.renderable_index = 0;
+    renderable_created = 1;
+  }
+
+  if (!renderable_created) {
+    for (size_t i = 0; i < context->count; i ++) {
+      if (context->renderables[i].flag_deleted) {
+        le_renderable_zero_init(&context->renderables[i]);
+        renderable_addr.renderable_index = i;
+      }
+    }
+  }
+
+  if (!renderable_created) {
+    if (context->capacity <= context->count) {
+      size_t new_capacity = context->capacity * 2;
+      context->renderables = (le_renderable*) le_realloc(
+                                                         context->renderables,
+                                                         sizeof(le_renderable) * new_capacity
+                                                         );
+      context->capacity = new_capacity;
+    }
+  }
+
+  if (!renderable_created) {
+    renderable_addr.renderable_index = context->count;
+  }
+  context->count ++;
+
+  le_renderable *renderable = &context->renderables[renderable_addr.renderable_index];
+  le_renderable_zero_init(renderable);
+
+  if (context->transforms_capacity <= context->count_alive) {
+    if (context->transforms_capacity == 0) {
+      context->transforms = (Matrix*) le_malloc(sizeof(Matrix) * 1);
+      context->transform_renderable_index = (size_t*) le_malloc(sizeof(size_t) * 1);
+      context->transforms_capacity = 1;
+    } else {
+      size_t new_transform_capacity = context->transforms_capacity * 2;
+      context->transforms = (Matrix*) le_realloc(
+                                                 context->transforms,
+                                                 sizeof(Matrix) * new_transform_capacity);
+      context->transform_renderable_index = (size_t*) le_realloc(
+                                                                 context->transform_renderable_index,
+                                                                 sizeof(size_t) * new_transform_capacity);
+      context->transforms_capacity = new_transform_capacity;
+    }
+  }
+  renderable->transform_addr = (le_renderable_transform_addr) {
+    .context_addr = context_addr,
+    .transform_index = context->count_alive,
+  };
+  context->transform_renderable_index[context->count_alive] = renderable_addr.renderable_index;
+  context->transforms[context->count_alive] = MatrixIdentity();
+  context->count_alive ++;
+  return renderable_addr;
+}
+
+le_renderable_addr *le_renderable_create_bulk(le_render_context_addr context_addr, size_t count) {
+  le_renderable_addr renderable_addr = {
+    .system_index = context_addr.system_index,
+    .context_index = context_addr.context_index,
+  };
+#ifdef LE_DEBUG
+  if (le_render_manager.count <= context_addr.system_index) {
+    le_error_out_of_bounds("render system");
+    le_error_critical("renderable create");
+  }
+
+  if (le_render_manager.systems[context_addr.system_index].count <= context_addr.context_index) {
+    le_error_out_of_bounds("render context");
+    le_error_critical("renderable create");
+  }
+#endif
+
+  le_renderable_reserve(context_addr, count);
+  le_renderable_addr *renderable_addrs = (le_renderable_addr*) le_malloc(count * sizeof(le_renderable_addr));
+  le_render_context *context = &le_render_manager.systems[context_addr.system_index].render_context[context_addr.context_index];
+
+  size_t previous_renderable_index = 0;
+  for (size_t i = 0; i < count; i ++) {
+    int renderable_created = 0;
+
+    if (!context->renderables) {
+      context->renderables = (le_renderable*) le_malloc(sizeof(le_renderable) * 1);
+      context->capacity = 1;
+      context->count = 0;
+      renderable_addr.renderable_index = 0;
+      renderable_created = 1;
+    }
+
+    if (!renderable_created) {
+      for (size_t i = previous_renderable_index + 1; i < context->count; i ++) {
+        if (context->renderables[i].flag_deleted) {
+          le_renderable_zero_init(&context->renderables[i]);
+          renderable_addr.renderable_index = i;
+        }
+      }
+    }
+
+    if (!renderable_created) {
+      if (context->capacity <= context->count) {
+        size_t new_capacity = context->capacity * 2;
+        context->renderables = (le_renderable*) le_realloc(
+                                                           context->renderables,
+                                                           sizeof(le_renderable) * new_capacity
+                                                           );
+        context->capacity = new_capacity;
+      }
+    }
+
+    if (!renderable_created) {
+      renderable_addr.renderable_index = context->count;
+    }
+    context->count ++;
+
+    le_renderable *renderable = &context->renderables[renderable_addr.renderable_index];
+    le_renderable_zero_init(renderable);
+
+    if (context->transforms_capacity <= context->count_alive) {
+      if (context->transforms_capacity == 0) {
+        context->transforms = (Matrix*) le_malloc(sizeof(Matrix) * 1);
+        context->transform_renderable_index = (size_t*) le_malloc(sizeof(size_t) * 1);
+        context->transforms_capacity = 1;
+      } else {
+        size_t new_transform_capacity = context->transforms_capacity * 2;
+        context->transforms = (Matrix*) le_realloc(
+                                                   context->transforms,
+                                                   sizeof(Matrix) * new_transform_capacity);
+        context->transform_renderable_index = (size_t*) le_realloc(
+                                                                   context->transform_renderable_index,
+                                                                   sizeof(size_t) * new_transform_capacity);
+        context->transforms_capacity = new_transform_capacity;
+      }
+    }
+    renderable->transform_addr = (le_renderable_transform_addr) {
+      .context_addr = context_addr,
+      .transform_index = context->count_alive,
+    };
+    context->transform_renderable_index[context->count_alive] = renderable_addr.renderable_index;
+    context->transforms[context->count_alive] = MatrixIdentity();
+    context->count_alive ++;
+    renderable_addrs[i] = renderable_addr;
+    previous_renderable_index = renderable_addr.renderable_index;
+  }
+  return renderable_addrs;
+}
+
+le_renderable_addr le_renderable_create_active_context() {
+  return le_renderable_create(le_render_manager.active_context);
+}
+
+le_renderable *le_renderable_get(le_renderable_addr addr) {
+  return &le_render_manager
+    .systems[addr.system_index]
+    .render_context[addr.context_index]
+    .renderables[addr.renderable_index];
+}
+
+void le_renderable_remove(le_renderable_addr renderable_addr) {
+  le_renderable *renderable = &le_render_manager
+    .systems[renderable_addr.system_index]
+    .render_context[renderable_addr.context_index]
+    .renderables[renderable_addr.renderable_index];
+
+  switch(renderable->type) {
+  case LE_RENDERABLE_BUTTON:
+    le_renderable_button_reset(&renderable->button);
+    break;
+  case LE_RENDERABLE_TEXT:
+    le_renderable_text_reset(&renderable->text);
+    break;
+  case LE_RENDERABLE_UNDEFINED:
+  case LE_RENDERABLE_RECTANGLE_V:
+  case LE_RENDERABLE_MESH_NODE:
+    break;
+  }
+
+  le_render_context *context = le_render_context_get(renderable->transform_addr.context_addr);
+  context->transforms[renderable->transform_addr.transform_index] = context->transforms[context->count_alive - 1];
+  le_renderable *renderable_transform_move = le_renderable_get((le_renderable_addr) {
+      .system_index = renderable_addr.system_index,
+      .context_index = renderable_addr.context_index,
+      context->transform_renderable_index[context->count_alive - 1]});
+  renderable_transform_move->transform_addr.transform_index = renderable->transform_addr.transform_index;
+  context->count_alive --;
+
+  renderable->flag_deleted = 1;
+}
+
+void le_renderable_zero_init(le_renderable *renderable) {
+  *renderable = (le_renderable) {
+    .flag_deleted = 0,
+    .type = LE_RENDERABLE_UNDEFINED,
+  };
+}
+// }
+
+void le_renderable_text_reset(le_renderable_text *text) {
+  if (text->text) {
+    free(text->text);
+  }
+}
+
+Vector2 le_renderable_ui_get_position(le_renderable_addr renderable_addr) {
+  le_renderable *renderable = le_renderable_get(renderable_addr);
+  switch(renderable->type) {
+  case LE_RENDERABLE_UNDEFINED:
+    break;
+  case LE_RENDERABLE_RECTANGLE_V:
+    return renderable->rectangle_v.position;
+    break;
+  case LE_RENDERABLE_TEXT:
+    return renderable->text.position;
+    break;
+  case LE_RENDERABLE_BUTTON:
+    return renderable->button.position;
+    break;
+  default:
+#ifdef LE_DEBUG
+    le_error_critical("Unhandled type for renderable_set_position");
+#endif
+    break;
+  }
+  return (Vector2) {0,0};
+}
+
+void le_renderable_ui_set_position(le_renderable_addr renderable_addr, Vector2 position) {
+  le_renderable *renderable = le_renderable_get(renderable_addr);
+  switch(renderable->type) {
+  case LE_RENDERABLE_UNDEFINED:
+    break;
+  case LE_RENDERABLE_RECTANGLE_V:
+    le_renderable_rectangle_v_set_position(&renderable->rectangle_v, position);
+    break;
+  case LE_RENDERABLE_TEXT:
+    le_renderable_text_set_position(&renderable->text, position);
+    break;
+  case LE_RENDERABLE_BUTTON:
+    le_renderable_button_set_position(&renderable->button, position);
+    break;
+  default:
+#ifdef LE_DEBUG
+    le_error_critical("Unhandled type for renderable_set_position");
+#endif
+    break;
+  }
+}
+
+void le_renderable_ui_move(le_renderable_addr renderable_addr, Vector2 displacement) {
+  le_renderable *renderable = le_renderable_get(renderable_addr);
+  switch(renderable->type) {
+  case LE_RENDERABLE_UNDEFINED:
+    break;
+  case LE_RENDERABLE_RECTANGLE_V:
+    le_renderable_rectangle_v_move(&renderable->rectangle_v, displacement);
+    break;
+  case LE_RENDERABLE_TEXT:
+    le_renderable_text_move(&renderable->text, displacement);
+    break;
+  case LE_RENDERABLE_BUTTON:
+    le_renderable_button_move(&renderable->button, displacement);
+    break;
+  default:
+    #ifdef LE_DEBUG
+    le_error_critical("Unhandled type for renderable_move");
+    #endif
+    break;
+  }
+}
+
+void le_renderable_rectangle_v_set_position(le_renderable_rectangle_v *rectangle_v, Vector2 position) {
+  rectangle_v->position = position;
+}
+
+void le_renderable_rectangle_v_move(le_renderable_rectangle_v *rectangle_v, Vector2 displacement) {
+  rectangle_v->position.x += displacement.x;
+  rectangle_v->position.y += displacement.y;
+}
+
+void le_renderable_text_set_position(le_renderable_text *text, Vector2 position) {
+  text->position = position;
+}
+
+void le_renderable_text_move(le_renderable_text *text, Vector2 displacement) {
+  text->position.x += displacement.x;
+  text->position.y += displacement.y;
+}
+
+void le_renderable_button_initialize(le_renderable_button *button) {
+  button->color_current = button->color_default;
+  button->state = LE_RENDERABLE_BUTTON_STATE_DEFAULT;
+
+  Vector2 text_size = MeasureTextEx(GetFontDefault(), button->text, button->font_size, button->font_spacing);
+  button->text_relative_position.x = (button->size.x - text_size.x) / 2;
+  button->text_relative_position.y = (button->size.y - text_size.y) / 2;
+}
+
+void le_renderable_button_reset(le_renderable_button *button) {
+  if (button->text) {
+    free(button->text);
+  }
+}
+
+void le_renderable_button_set_position(le_renderable_button *button, Vector2 position) {
+  button->position = position;
+}
+
+void le_renderable_button_move(le_renderable_button *button, Vector2 displacement) {
+  button->position.x += displacement.x;
+  button->position.y += displacement.y;
+}
+
+void le_renderable_mesh_tree_set_position(le_renderable_addr mesh_node_addr, Vector3 position, le_animation *owner_animation) {
+  le_renderable *renderable = le_renderable_get(mesh_node_addr);
+  le_render_context *context = le_render_context_get((le_render_context_addr) {
+      .system_index = mesh_node_addr.system_index,
+      .context_index = mesh_node_addr.context_index
+    });
+  le_renderable_mesh_node *node = (le_renderable_mesh_node*)&renderable->mesh_node;
+  Vector3 move = (Vector3) {
+    position.x - node->pivot.x,
+    position.y - node->pivot.y,
+    position.z - node->pivot.z,
+  };
+
+  node->pivot.x = position.x;
+  node->pivot.y = position.y;
+  node->pivot.z = position.z;
+
+  Matrix *transform = &context->transforms[renderable->transform_addr.transform_index];
+  Matrix translate_matrix = MatrixTranslate(move.x, move.y, move.z);
+  *transform = MatrixMultiply(*transform, translate_matrix);
+
+  for (size_t i = 0; i < renderable->mesh_node.animation_count; i ++) {
+    le_animation *animation = le_animation_get(renderable->mesh_node.animations[i]);
+    if (animation == owner_animation) continue;
+    if (animation->type == LE_ANIMATION_MESH_MOVE) {
+      //animation->mesh_move.final_position = Vector3Transform(animation->mesh_move.final_position, translate_matrix);
+    }
+  }
+  for (size_t i = 0; i < node->next_nodes.next_mesh_count; i ++) {
+    le_renderable *next_node_renderable = le_renderable_get(node->next_nodes.next_mesh[i]);
+    le_renderable_mesh_node *next_node = (le_renderable_mesh_node*)&next_node_renderable->mesh_node;
+    le_renderable_mesh_tree_set_position(next_node->renderable_addr, (Vector3) {
+        move.x + next_node->pivot.x,
+        move.y + next_node->pivot.y,
+        move.z + next_node->pivot.z,
+        }, NULL);
+    }
+}
+
+void le_renderable_mesh_tree_move(le_renderable_addr mesh_node_addr, Vector3 move, le_animation *owner_animation) {
+  le_renderable *renderable = le_renderable_get(mesh_node_addr);
+  le_render_context *context = le_render_context_get((le_render_context_addr) {
+      .system_index = mesh_node_addr.system_index,
+      .context_index = mesh_node_addr.context_index
+    });
+
+  le_renderable_mesh_node *node = (le_renderable_mesh_node*)&renderable->mesh_node;
+  Vector3 move_scaled = (Vector3) { move.x / node->scale.x, move.y / node->scale.y, move.z / node->scale.z };
+
+  Matrix *transform = &context->transforms[renderable->transform_addr.transform_index];
+  transform->m12 += move_scaled.x;
+  transform->m13 += move_scaled.y;
+  transform->m14 += move_scaled.z;
+
+  node->position.x += move_scaled.x;
+  node->position.y += move_scaled.y;
+  node->position.z += move_scaled.z;
+
+  for (size_t i = 0; i < renderable->mesh_node.animation_count; i ++) {
+    le_animation *animation = le_animation_get(renderable->mesh_node.animations[i]);
+    if (animation == owner_animation) continue;
+    if (animation->type == LE_ANIMATION_MESH_MOVE) {
+      animation->mesh_move.final_position.x += move_scaled.x;
+      animation->mesh_move.final_position.y += move_scaled.y;
+      animation->mesh_move.final_position.z += move_scaled.z;
+    }
+    // TODO : CONSIDER ROTATION TOO
+  }
+
+  for (size_t i = 0; i < node->next_nodes.next_mesh_count; i ++) {
+    le_renderable_mesh_tree_move(node->next_nodes.next_mesh[i], move, NULL);
+  }
+}
+
+/*
+void le_renderable_mesh_tree_move(le_renderable_addr mesh_node_addr, Vector3 move, le_animation *owner_animation) {
+  le_renderable *renderable = le_renderable_get(mesh_node_addr);
+  le_render_context *context = le_render_context_get((le_render_context_addr) {
+      .system_index = mesh_node_addr.system_index,
+      .context_index = mesh_node_addr.context_index
+    });
+  le_renderable_mesh_node *node = (le_renderable_mesh_node*)&renderable->mesh_node;
+  Vector3 move_scaled = (Vector3) { move.x / node->scale.x, move.y / node->scale.y, move.z / node->scale.z };
+  Matrix *transform = &context->transforms[renderable->transform_addr.transform_index];
+  Matrix translate_matrix = MatrixTranslate(move_scaled.x, move_scaled.y, move_scaled.z);
+
+  for (size_t i = 0; i < renderable->mesh_node.animation_count; i ++) {
+    le_animation *animation = le_animation_get(renderable->mesh_node.animations[i]);
+    if (animation == owner_animation) continue;
+     animation->mesh_move.final_position = Vector3Transform(animation->mesh_move.final_position, translate_matrix);
+  }
+
+  *transform = MatrixMultiply(*transform, translate_matrix);
+  node->pivot = Vector3Transform(node->pivot_initial, *transform);
+  for (size_t i = 0; i < node->next_nodes.next_mesh_count; i ++) {
+    le_renderable_mesh_tree_move(node->next_nodes.next_mesh[i], move, NULL);
+  }
+}
+*/
+void le_renderable_mesh_tree_rotate(le_renderable_addr mesh_node_addr, Vector2 rotation, le_animation *owner_animation) {
+  le_renderable *renderable = le_renderable_get(mesh_node_addr);
+  le_render_context *context = le_render_context_get((le_render_context_addr) {
+      .system_index = mesh_node_addr.system_index,
+      .context_index = mesh_node_addr.context_index
+    });
+  le_renderable_mesh_node *node = (le_renderable_mesh_node*)&renderable->mesh_node;
+  node->rotation.x += rotation.x;
+  node->rotation.y += rotation.y;
+  Matrix *transform = &context->transforms[renderable->transform_addr.transform_index];
+  *transform = MatrixTranslate(-node->pivot.x, -node->pivot.y, -node->pivot.z);
+  *transform = RotatePitch(*transform, node->rotation.x);
+  *transform = RotateYaw(*transform, node->rotation.y);
+  *transform = MatrixMultiply(
+                              *transform,
+                              MatrixTranslate(node->position.x + node->pivot.x,
+                                              node->position.y + node->pivot.y,
+                                              node->position.z + node->pivot.z)
+                              );
+
+  for (size_t i = 0; i < renderable->mesh_node.animation_count; i ++) {
+    le_animation *animation = le_animation_get(renderable->mesh_node.animations[i]);
+    if (animation == owner_animation) continue;
+    if (animation->type == LE_ANIMATION_MESH_MOVE) {
+      continue; // TODO : HANDLE MULTIPLE ANIMATIONS
+    }
+  }
+
+  for (size_t i = 0; i < node->next_nodes.next_mesh_count; i ++) {
+    le_renderable_mesh_tree_rotate(node->next_nodes.next_mesh[i], rotation, NULL);
+  }
+}
+
+void le_renderable_mesh_tree_scale(le_renderable_addr mesh_node_addr, Vector3 pivot, float scale) {
+  le_renderable *renderable = le_renderable_get(mesh_node_addr);
+  le_render_context *context = le_render_context_get((le_render_context_addr) {
+      .system_index = mesh_node_addr.system_index,
+      .context_index = mesh_node_addr.context_index
+    });
+
+  le_renderable_mesh_node *node = (le_renderable_mesh_node*)&renderable->mesh_node;
+  node->scale = (Vector3) {
+    node->scale.x * scale,
+    node->scale.y * scale,
+    node->scale.z * scale
+  };
+  Matrix *transform = &context->transforms[renderable->transform_addr.transform_index];
+
+  *transform = MatrixMultiply(
+                              MatrixMultiply(
+                                             MatrixMultiply(
+                                                            *transform,
+                                                            MatrixTranslate(-pivot.x, -pivot.y, -pivot.z)
+                                                            ),
+                                             MatrixScale(scale, scale, scale)
+                                             ),
+                              MatrixTranslate(pivot.x, pivot.y, pivot.z)
+                              );
+  node->pivot = Vector3Transform(pivot, *transform);
+  for (size_t i = 0; i < node->next_nodes.next_mesh_count; i ++) {
+    le_renderable_mesh_tree_scale(node->next_nodes.next_mesh[i], pivot, scale);
+  }
+}
+
+void le_renderable_button_change_state(le_renderable_addr renderable_addr, le_renderable_button_state button_state) {
+  le_renderable *renderable = le_renderable_get(renderable_addr);
+  le_renderable_button *button = (le_renderable_button*)&renderable->button;
+  if (button->state == button_state) return;
+  switch(button_state) {
+  case LE_RENDERABLE_BUTTON_STATE_DEFAULT:
+    button->state = LE_RENDERABLE_BUTTON_STATE_DEFAULT;
+    button->color_current = button->color_default;
+    break;
+  case LE_RENDERABLE_BUTTON_STATE_HOVERED:
+    button->state = LE_RENDERABLE_BUTTON_STATE_HOVERED;
+    button->color_current = button->color_hover;
+    break;
+  case LE_RENDERABLE_BUTTON_STATE_PRESSED:
+    button->state = LE_RENDERABLE_BUTTON_STATE_PRESSED;
+    button->color_current = button->color_press;
+    break;
+  };
+}
+
+void le_render_system_render(le_render_system_addr system_addr) {
+#ifdef LE_DEBUG
+  LE_BOUNDS_CHECK(le_render_manager.count <= system_addr,
+                  "render_system", "render_system_render");
+#endif // LE_DEBUG
+
+  le_render_system *system = &le_render_manager.systems[system_addr];
+  BeginMode3D(system->camera_3d);
+  for (size_t i = 0; i < system->count; i ++) {
+    le_render_context *context = &system->render_context[i];
+    if (!context->flag_deleted && context->flag_render) {
+      if (context->type != LE_RENDER_CONTEXT_3D_MESH) continue;
+      le_render_context_render(context);
+    }
+  }
+  EndMode3D();
+
+  BeginMode2D(system->camera_2d);
+  for (size_t i = 0; i < system->count; i ++) {
+    le_render_context *context = &system->render_context[i];
+    if (!context->flag_deleted && context->flag_render) {
+      if (context->type != LE_RENDER_CONTEXT_2D) continue;
+      le_render_context_render(context);
+    }
+  }
+  EndMode2D();
+}
+
+void le_render_context_render(le_render_context *context) {
+  if (context->type == LE_RENDER_CONTEXT_2D) {
+    for (size_t i = 0; i < context->count; i ++) {
+      if (context->renderables[i].flag_deleted) continue;
+      le_renderable *renderable = &context->renderables[i];
+      switch(renderable->type) {
+      case LE_RENDERABLE_UNDEFINED:
+        break;
+      case LE_RENDERABLE_RECTANGLE_V:
+        le_render_rectangle_v(&renderable->rectangle_v);
+        break;
+      case LE_RENDERABLE_TEXT:
+        le_render_text(&renderable->text);
+        break;
+      case LE_RENDERABLE_BUTTON:
+        le_render_button(&renderable->button);
+        break;
+      default:
+        le_error_critical("unhandled 2D renderable type");
+        break;
+      }
+    }
+  } else if (context->type == LE_RENDER_CONTEXT_3D_MESH) {
+    le_render_mesh_context(context);
+  } else {
+    for (size_t i = 0; i < context->count; i ++) {
+      if (context->renderables[i].flag_deleted) continue;
+      le_renderable *renderable = &context->renderables[i];
+      switch(renderable->type) {
+      default:
+        le_error_critical("unhandled 3D renderable type");
+        break;
+      }
+    }
+  }
+}
+
+void le_render_rectangle_v(le_renderable_rectangle_v *rectangle_v) {
+  DrawRectangleV(rectangle_v->position, rectangle_v->size, rectangle_v->color_bg);
+}
+
+void le_render_text(le_renderable_text *text) {
+  DrawText(text->text, text->position.x, text->position.y, text->font_size, text->color);
+}
+
+void le_render_button(le_renderable_button *button) {
+  DrawRectangleV(button->position, button->size, button->color_current);
+  DrawTextEx(GetFontDefault(),
+             button->text,
+             (Vector2) {
+               button->position.x + button->text_relative_position.x,
+               button->position.y + button->text_relative_position.y
+             },
+             button->font_size,
+             button->font_spacing,
+             button->color_foreground);
+}
+
+void le_render_mesh_context(le_render_context *context) {
+  DrawMeshInstanced(context->mesh, context->material, context->transforms, context->count_alive);
+  // TODO : JUST FOR TEST!!
+  for (size_t i = 0; i < context->count; i ++) {
+    le_renderable *renderable = &context->renderables[i];
+    if (renderable->flag_deleted) continue;
+    DrawSphere(renderable->mesh_node.position, 0.25f, RED);
+    DrawSphere(Vector3Add(renderable->mesh_node.position, renderable->mesh_node.pivot), 0.25f, GREEN);
+  }
+}

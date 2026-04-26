@@ -1,0 +1,651 @@
+#include "ui.h"
+#include "address.h"
+#include "animation.h"
+#include "custom_data.h"
+#include "entity.h"
+#include "event.h"
+#include "lmemory.h"
+#include "lerror.h"
+#include "container.h"
+#include "mouse.h"
+#include "physics.h"
+#include "renderer.h"
+#include <raylib.h>
+#include <stdio.h>
+#include <string.h>
+
+// CONTAINER FUNCTIONS
+// {
+le_ui_system_list le_ui_manager;
+
+void le_ui_manager_reset() {
+  if (le_ui_manager.systems) {
+    for (size_t sindex = 0; sindex < le_ui_manager.count; sindex ++) {
+      le_ui_system_reset(&le_ui_manager.systems[sindex]);
+    }
+    free(le_ui_manager.systems);
+    le_ui_manager.systems = NULL;
+  }
+}
+
+void le_ui_manager_set_active_system(le_ui_system_addr system_addr) {
+#ifdef LE_DEBUG
+  LE_BOUNDS_CHECK(le_ui_manager.count <= system_addr,
+                  "ui_system", "ui_manager_set_active_system");
+#endif // LE_DEBUG
+  le_ui_manager.active_system = system_addr;
+}
+
+void le_ui_manager_set_active_entity_system(le_entity_system_addr entity_system_addr) {
+#ifdef LE_DEBUG
+  LE_BOUNDS_CHECK(le_entity_manager.count <= entity_system_addr,
+                  "entity_system", "ui_manager_set_active_entity_system");
+#endif
+  le_ui_manager.active_entity_system = entity_system_addr;
+}
+
+void le_ui_manager_set_active_animation_system(le_animation_system_addr animation_system_addr) {
+#ifdef LE_DEBUG
+  LE_BOUNDS_CHECK(le_animation_manager.count <= animation_system_addr,
+                  "animation_system", "ui_manager_set_active_animation_system");
+#endif
+  le_ui_manager.active_animation_system = animation_system_addr;
+}
+
+void le_ui_manager_zero_init() {
+  le_ui_manager = (le_ui_system_list) {
+    .capacity = 0,
+    .count = 0,
+    .systems = 0,
+  };
+}
+le_ui_system_addr le_ui_system_create() {
+  if (!le_ui_manager.systems) {
+    le_ui_manager.systems = (le_ui_system*) le_malloc(sizeof(le_ui_system) * 1);
+    le_ui_system_zero_init(&le_ui_manager.systems[0]);
+    le_ui_manager.capacity = 1;
+    le_ui_manager.count = 1;
+    return 0;
+  }
+
+  for (size_t i = 0; i < le_ui_manager.count; i ++) {
+    if (le_ui_manager.systems[i].flag_deleted) {
+      le_ui_system_zero_init(&le_ui_manager.systems[i]);
+      return i;
+    }
+  }
+
+  if (le_ui_manager.capacity <= le_ui_manager.count) {
+    size_t new_capacity = le_ui_manager.capacity * 2;
+    le_ui_manager.systems = (le_ui_system*) le_realloc(
+                                                       le_ui_manager.systems,
+                                                       sizeof(le_ui_system) * new_capacity
+                                                       );
+    le_ui_manager.capacity = new_capacity;
+  }
+
+  size_t new_system_index = le_ui_manager.count;
+  le_ui_manager.count ++;
+  le_ui_system_zero_init(&le_ui_manager.systems[new_system_index]);
+
+  return new_system_index;
+}
+
+void le_ui_system_remove(le_ui_system_addr system_index) {
+#ifdef LE_DEBUG
+  LE_BOUNDS_CHECK(le_ui_manager.count <= system_index, "ui_system", "ui_system_remove");
+#endif
+  le_ui_system *ui_system = &le_ui_manager.systems[system_index];
+  le_ui_system_reset(ui_system);
+  ui_system->flag_deleted = 1;
+}
+
+void le_ui_system_reset(le_ui_system *ui_system) {
+  if (!ui_system) {
+    le_error_not_found("ui system");
+    return;
+  }
+
+  if (!ui_system->contexts) {
+    return;
+  }
+
+  for (size_t i = 0; i < ui_system->count; i ++) {
+    le_ui_context_reset(&ui_system->contexts[i]);
+  }
+
+  free(ui_system->contexts);
+  ui_system->contexts = NULL;
+}
+
+void le_ui_system_apply_element_remove(le_ui_system_addr system_addr) {
+#ifdef LE_DEBUG
+  LE_BOUNDS_CHECK(le_ui_manager.count <= system_addr, "ui_system", "ui_system_appy_element_remove");
+#endif
+
+  le_ui_system *system = &le_ui_manager.systems[system_addr];
+
+  for (size_t i = 0; i < system->element_remove_queue_count; i ++) {
+    le_ui_element *element = le_ui_element_get(system->element_remove_queue[i]);
+    size_t fixed_animation_count = element->animation_count;
+    for (size_t i = 0; i < fixed_animation_count; i ++) {
+      le_animation_remove(element->animations[i]);
+    }
+
+    le_entity_remove(element->entity);
+    le_ui_element_reset(element);
+    element->flag_deleted = 1;
+  }
+
+  system->element_remove_queue_count = 0;
+}
+
+void le_ui_system_zero_init(le_ui_system *ui_system) {
+  *ui_system = (le_ui_system) {
+    .count = 0,
+    .capacity = 0,
+    .flag_deleted = 0,
+    .contexts = NULL,
+    .element_remove_queue_count = 0,
+  };
+}
+
+le_ui_context_addr le_ui_context_create(le_ui_system_addr system_addr) {
+  le_ui_context_addr addr = {
+    .system_index = system_addr
+  };
+
+#ifdef LE_DEBUG
+  LE_BOUNDS_CHECK(le_ui_manager.count <= system_addr, "ui_system", "ui_context_create");
+#endif
+
+  le_ui_system *ui_system = &le_ui_manager.systems[system_addr];
+
+  if (!ui_system->contexts) {
+    ui_system->contexts = (le_ui_context*) le_malloc(sizeof(le_ui_context) * 1);
+    ui_system->capacity = 1;
+    ui_system->count = 0;
+  }
+
+  le_entity_context_addr entity_contex = le_entity_context_create(le_ui_manager.active_entity_system, LE_RENDER_CONTEXT_2D);
+
+  for (size_t i = 0; i < ui_system->count; i ++) {
+    if (ui_system->contexts[i].flag_deleted) {
+      le_ui_context *context = &ui_system->contexts[i];
+      le_ui_context_zero_init(context);
+      context->entity_context = entity_contex;
+      addr.context_index = i;
+      return addr;
+    }
+  }
+
+  if (ui_system->capacity <= ui_system->count) {
+    size_t new_capacity = ui_system->capacity * 2;
+    ui_system->contexts = (le_ui_context*) le_realloc(
+                                                      ui_system->contexts,
+                                                      sizeof(le_ui_context) * new_capacity
+                                                      );
+    ui_system->capacity = new_capacity;
+  }
+
+  size_t new_context_index = ui_system->count;
+  ui_system->count++;
+
+  le_ui_context *context = &ui_system->contexts[new_context_index];
+  le_ui_context_zero_init(context);
+  context->entity_context = entity_contex;
+  addr.context_index = new_context_index;
+  return addr;
+}
+
+le_ui_context *le_ui_context_get(le_ui_context_addr context_addr) {
+  return &le_ui_manager
+    .systems[context_addr.system_index]
+    .contexts[context_addr.context_index];
+}
+
+void le_ui_context_make_active(le_ui_context_addr context_addr) {
+  le_ui_context *context = le_ui_context_get(context_addr);
+  if (context->flag_deleted) {
+    le_error_critical("cant make deleted ui context active");
+  }
+  context->flag_handle_events = 1;
+
+  for (size_t ielement = 0; ielement < context->count; ielement++) {
+    for (size_t ianim = 0; ianim < context->elements[ielement].animation_count; ianim ++) {
+      le_animation_continue(context->elements[ielement].animations[ianim]);
+    }
+  }
+
+  le_entity_context_make_active(context->entity_context);
+}
+
+void le_ui_context_make_deactive(le_ui_context_addr context_addr) {
+  le_ui_context *context = le_ui_context_get(context_addr);
+  if (context->flag_deleted) {
+    le_error_critical("cant make deleted ui context deactive");
+  }
+  context->flag_handle_events = 0;
+
+  for (size_t ielement = 0; ielement < context->count; ielement++) {
+    for (size_t ianim = 0; ianim < context->elements[ielement].animation_count; ianim ++) {
+      le_animation_pause(context->elements[ielement].animations[ianim]);
+    }
+  }
+
+  le_entity_context_make_deactive(context->entity_context);
+}
+
+void le_ui_context_remove(le_ui_context_addr context_addr) {
+#ifdef LE_DEBUG
+  LE_BOUNDS_CHECK(le_ui_manager.count <= context_addr.system_index,
+                  "ui_system", "ui_context_remove");
+  LE_BOUNDS_CHECK(le_ui_manager.systems[context_addr.system_index].count <= context_addr.context_index,
+                  "ui_context", "ui_context_remove");
+#endif
+  le_ui_context *ui_context = &le_ui_manager
+    .systems[context_addr.system_index]
+    .contexts[context_addr.context_index];
+
+  le_entity_context_remove(ui_context->entity_context);
+
+  le_ui_context_reset(ui_context);
+  ui_context->flag_deleted = 1;
+}
+
+void le_ui_context_reset(le_ui_context *ui_context) {
+  if (!ui_context) {
+    le_error_not_found("ui context");
+    return;
+  }
+
+  if (!ui_context->elements) {
+    return;
+  }
+
+  for (size_t i = 0; i < ui_context->count; i ++) {
+    le_ui_element_reset(&ui_context->elements[i]);
+  }
+
+  free(ui_context->elements);
+  ui_context->elements = NULL;
+}
+
+void le_ui_context_zero_init(le_ui_context *context) {
+  *context = (le_ui_context) {
+    .count = 0,
+    .capacity = 0,
+    .elements = NULL,
+  };
+}
+
+le_ui_element_addr le_ui_element_create(le_ui_context_addr context_addr) {
+  le_ui_element_addr ui_element_addr = {
+    .system_index = context_addr.system_index,
+    .context_index = context_addr.context_index,
+  };
+
+#ifdef LE_DEBUG
+  LE_BOUNDS_CHECK(le_ui_manager.count <= context_addr.system_index,
+                  "ui_system", "ui_element_create");
+  LE_BOUNDS_CHECK(le_ui_manager.systems[context_addr.system_index].count <= context_addr.context_index,
+                  "ui_context", "ui_element_create");
+#endif
+
+  le_ui_context *ui_context = le_ui_context_get(context_addr);
+  le_entity_addr entity_addr = le_entity_create_ui_element(ui_context->entity_context);
+
+  int created = 0;
+
+  if (!ui_context->elements) {
+    ui_context->elements = (le_ui_element*) le_malloc(sizeof(le_ui_element) * 1);
+    ui_context->capacity = 1;
+    ui_context->count = 0;
+    ui_element_addr.element_index = 0;
+    created = 1;
+  }
+
+  if (!created) {
+    for (size_t i = 0; i < ui_context->count; i ++) {
+      if (ui_context->elements[i].flag_deleted) {
+        le_ui_element *element = &ui_context->elements[i];
+        le_ui_element_zero_init(element);
+        ui_element_addr.element_index = i;
+        created = 1;
+        break;
+      }
+    }
+  }
+
+  if (!created) {
+    if (ui_context->capacity <= ui_context->count) {
+      size_t new_capacity = ui_context->capacity * 2;
+      ui_context->elements = (le_ui_element*) le_realloc(
+                                                         ui_context->elements,
+                                                         sizeof(le_ui_element) * new_capacity
+                                                         );
+      ui_context->capacity = new_capacity;
+    }
+
+    ui_element_addr.element_index = ui_context->count;
+  }
+
+  ui_context->count ++;
+
+  le_ui_element *element = &ui_context->elements[ui_element_addr.element_index];
+  le_ui_element_zero_init(element);
+  element->entity = entity_addr;
+  TraceLog(LOG_DEBUG, "entity_created: %d, %d, %d", element->entity.system_index, element->entity.context_index, element->entity.entity_index);
+  return ui_element_addr;
+}
+
+le_ui_element *le_ui_element_get(le_ui_element_addr element_addr) {
+  return &le_ui_manager
+    .systems[element_addr.system_index]
+    .contexts[element_addr.context_index]
+    .elements[element_addr.element_index];
+}
+
+le_entity_addr le_ui_element_get_entity_addr(le_ui_element_addr element_addr) {
+  le_ui_element *element = le_ui_element_get(element_addr);
+  return element->entity;
+}
+
+void le_ui_element_set_position(le_ui_element_addr element_addr, Vector2 position) {
+  le_entity *entity = le_entity_get(le_ui_element_get(element_addr)->entity);
+  le_renderable_ui_set_position(entity->renderable, position);
+  le_physics_object_set_position(entity->physics_object, (Vector3){position.x, position.y, 0});
+}
+
+void le_ui_element_move(le_ui_element_addr element_addr, Vector2 displacement) {
+  le_entity *entity = le_entity_get(le_ui_element_get(element_addr)->entity);
+  le_renderable_ui_move(entity->renderable, displacement);
+  le_physics_object_move(entity->physics_object, (Vector3){displacement.x, displacement.y, 0});
+}
+
+le_animation_addr le_ui_element_animate(le_ui_element_addr element_addr, le_animation_ui_move_create_data *animation_data) {
+#ifdef LE_DEBUG
+  LE_BOUNDS_CHECK(le_ui_manager.count < element_addr.system_index,
+                  "ui_system", "ui_element_animate");
+  LE_BOUNDS_CHECK(le_ui_manager.systems[element_addr.system_index].count <= element_addr.context_index,
+                  "ui_context", "ui_element_animate");
+  LE_BOUNDS_CHECK(le_ui_manager.systems[element_addr.system_index].contexts[element_addr.context_index].count <= element_addr.element_index,
+                  "ui_element", "ui_element_animate");
+#endif
+  le_ui_element *element = &le_ui_manager.systems[element_addr.system_index].contexts[element_addr.context_index].elements[element_addr.element_index];
+  if (LE_UI_ELEMENT_MAX_ANIMATION_COUNT <= element->animation_count) {
+    le_error_critical("max animation count exceeded");
+  }
+  le_animation_addr animation_addr = le_animation_create_ui_move(le_ui_manager.active_animation_system,
+                                                                 animation_data,
+                                                                 element_addr);
+  for (size_t i = 0; i < element->animation_count; i ++) {
+    if (le_animation_get(element->animations[i])->flag_deleted) {
+      element->animations[i] = animation_addr;
+      return animation_addr;
+    }
+  }
+
+  animation_data->element_addr = element_addr;
+  element->animations[element->animation_count] = animation_addr;
+  element->animation_count ++;
+
+  return animation_addr;
+}
+
+void le_ui_element_remove(le_ui_element_addr ui_element_addr) {
+  le_ui_element *element = &le_ui_manager
+    .systems[ui_element_addr.system_index]
+    .contexts[ui_element_addr.context_index]
+    .elements[ui_element_addr.element_index];
+
+  element->flag_deleted = 1;
+
+  le_ui_system *system = &le_ui_manager.systems[ui_element_addr.system_index];
+  system->element_remove_queue[system->element_remove_queue_count] = ui_element_addr;
+  system->element_remove_queue_count ++;
+}
+
+void le_ui_element_reset(le_ui_element *element) {
+  if (!element) {
+    le_error_not_found("ui");
+    return;
+  }
+
+  switch(element->type) {
+  case LE_UI_UNDEFINED:
+  case LE_UI_BUTTON:
+    break;
+  }
+}
+
+void le_ui_element_zero_init(le_ui_element *ui_element) {
+  *ui_element = (le_ui_element) {
+    .type = LE_UI_UNDEFINED,
+    .flag_deleted = 0,
+    .entity = { 0, 0, 0 },
+  };
+}
+
+int le_ui_is_equal_element_addr(le_ui_element_addr *addr1, le_ui_element_addr *addr2) {
+  return addr1->system_index == addr2->system_index
+    && addr1->context_index == addr2->context_index
+    && addr1->element_index == addr2->element_index;
+}
+
+// } // CONTAINER FUNCTIONS
+
+le_ui_element_addr le_ui_button_create(le_ui_context_addr context_addr,
+                                       le_ui_button_create_data *button_create_data) {
+  le_ui_element_addr ui_element_addr = le_ui_element_create(context_addr);
+
+  le_ui_element *ui_element = le_ui_element_get(ui_element_addr);
+  ui_element->is_draggable = button_create_data->is_draggable;
+  ui_element->flag_handle_events = 1;
+  ui_element->type = LE_UI_BUTTON;
+
+  ui_element->button = (le_ui_button) {
+      .callback_hover = button_create_data->callback_hover,
+      .callback_press = button_create_data->callback_press,
+      .callback_drag = button_create_data->callback_drag
+  };
+
+  le_ui_button *ui_button = (le_ui_button*)&ui_element->button;
+  if (button_create_data->callback_hover_data) {
+    ui_button->callback_hover_data = *button_create_data->callback_hover_data;
+  }
+  if (button_create_data->callback_press_data) {
+    ui_button->callback_press_data = *button_create_data->callback_press_data;
+  }
+  if (button_create_data->callback_drag_data) {
+    ui_button->callback_drag_data = *button_create_data->callback_drag_data;
+  }
+
+  le_entity *entity = le_entity_get(le_ui_element_get_entity_addr(ui_element_addr));
+  le_renderable *renderable = le_renderable_get(entity->renderable);
+  renderable->type = LE_RENDERABLE_BUTTON;
+  le_physics_object *physics_object = le_physics_object_get(entity->physics_object);
+
+  renderable->button = (le_renderable_button) {
+    .position = button_create_data->position,
+    .size = button_create_data->size,
+    .font_size = button_create_data->font_size,
+    .font_spacing = button_create_data->font_spacing,
+    .state = LE_RENDERABLE_BUTTON_STATE_DEFAULT,
+    .color_current = button_create_data->color_default,
+    .color_default = button_create_data->color_default,
+    .color_hover = button_create_data->color_hover,
+    .color_press = button_create_data->color_press,
+    .color_foreground = button_create_data->color_foreground,
+  };
+  renderable->button.text = le_malloc(strlen(button_create_data->text) + 1);
+  memcpy(renderable->button.text, button_create_data->text, strlen(button_create_data->text) + 1);
+
+  *physics_object = (le_physics_object) {
+    .bounding_box.position = (Vector3){ button_create_data->position.x, button_create_data->position.y, 0 },
+    .bounding_box.size = (Vector3){ button_create_data->size.x, button_create_data->size.y, 0 },
+    .flag_deleted = 0,
+  };
+
+  le_renderable_button_initialize(&renderable->button);
+  return ui_element_addr;
+}
+
+void le_ui_button_set_position(le_ui_element_addr button_addr, Vector2 position) {
+  le_ui_element *button = le_ui_element_get(button_addr);
+  le_entity *entity = le_entity_get(button->entity);
+
+  le_renderable_ui_set_position(entity->renderable, position);
+  le_physics_object_set_position(entity->physics_object, (Vector3) {position.x, position.y, 0});
+}
+
+void le_ui_button_move(le_ui_element_addr button_addr, Vector2 displacement) {
+  le_ui_element *button = le_ui_element_get(button_addr);
+  le_entity *entity = le_entity_get(button->entity);
+
+  le_renderable_addr renderable_addr = entity->renderable;
+  le_renderable_ui_move(renderable_addr, displacement);
+
+  le_physics_object_addr physics_object_addr = entity->physics_object;
+  le_physics_object_move(physics_object_addr, (Vector3) {displacement.x, displacement.y, 0});
+}
+
+// EVENT LISTENERS
+// {
+le_ui_event_data le_ui_event_state;
+le_ui_listeners_data le_ui_listeners;
+
+void le_ui_listeners_register(le_event_system_addr event_system) {
+  le_ui_listeners = (le_ui_listeners_data) {
+    .flag_listeners_registered = 1,
+    .le_ui_mouse_move_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_MOVE}, le_ui_mouse_move),
+    .le_ui_mouse_press_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_PRESS}, le_ui_mouse_press),
+    .le_ui_mouse_release_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_RELEASE}, le_ui_mouse_release),
+    .le_ui_mouse_drag_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_DRAG}, le_ui_mouse_drag),
+  };
+}
+
+void le_ui_mouse_move(le_custom_data *event_data) {
+  le_ui_mouse_handle_hover(&(le_custom_data_mouse_position) {
+      event_data->mouse_move.x,
+      event_data->mouse_move.y
+    });
+}
+
+void le_ui_mouse_press(le_custom_data *event_data) {
+  le_ui_mouse_hover_element_get(&event_data->mouse_position);
+  if (le_ui_event_state.is_hovered_exists) {
+    le_ui_event_state.is_pressed_exists = 1;
+    le_ui_event_state.pressed = le_ui_event_state.hovered;
+
+    le_ui_element *element = le_ui_element_get(le_ui_event_state.pressed);
+    le_entity *entity = le_entity_get(element->entity);
+    le_renderable_button_change_state(entity->renderable, LE_RENDERABLE_BUTTON_STATE_PRESSED);
+  }
+}
+
+void le_ui_mouse_release(le_custom_data *event_data) {
+  if (le_ui_event_state.is_pressed_exists) {
+    le_ui_element *element = le_ui_element_get(le_ui_event_state.pressed);
+
+    if (le_ui_mouse_is_hovering(&event_data->mouse_position, le_ui_event_state.pressed)) {
+      if (element->type == LE_UI_BUTTON) {
+        le_ui_button *button_data = (le_ui_button*)&element->button;
+        if (button_data->callback_press) {
+          button_data->callback_press(&button_data->callback_press_data);
+        } else {
+          le_error_not_found("button callback_press()");
+        }
+      }
+    }
+
+    // if callback creates an ui element, address might change
+    element = le_ui_element_get(le_ui_event_state.pressed);
+    le_entity *entity = le_entity_get(element->entity);
+    le_renderable_button_change_state(entity->renderable, LE_RENDERABLE_BUTTON_STATE_DEFAULT);
+  }
+
+  le_ui_event_state.is_pressed_exists = 0;
+
+  le_ui_mouse_handle_hover(&event_data->mouse_position);
+}
+
+void le_ui_mouse_drag(le_custom_data *event) {
+  le_custom_data_mouse_move *mouse_drag = (le_custom_data_mouse_move*)&event->mouse_move;
+  if (le_ui_event_state.is_pressed_exists && le_ui_element_get(le_ui_event_state.pressed)->is_draggable) {
+    switch(le_ui_element_get(le_ui_event_state.pressed)->type) {
+    case LE_UI_BUTTON:
+      le_ui_button_move(le_ui_event_state.pressed, (Vector2) {
+          mouse_drag->delta_x,
+          mouse_drag->delta_y
+        });
+      break;
+    default:
+      le_error_critical("unhandled element at ui_mouse_drag");
+      break;
+    }
+  }
+}
+
+void le_ui_mouse_handle_hover(le_custom_data_mouse_position *mouse_position) {
+
+  int is_hover_exists_before = le_ui_event_state.is_hovered_exists;
+  le_ui_element_addr hovered_before = le_ui_event_state.hovered;
+
+  le_ui_mouse_hover_element_get(mouse_position);
+
+  if (is_hover_exists_before && le_ui_event_state.is_hovered_exists && !le_ui_is_equal_element_addr(&hovered_before, &le_ui_event_state.hovered) && (!le_ui_event_state.is_pressed_exists || (le_ui_event_state.is_pressed_exists && !le_ui_is_equal_element_addr(&hovered_before, &le_ui_event_state.pressed)))) {
+    le_ui_element *element = le_ui_element_get(hovered_before);
+    le_entity *entity = le_entity_get(element->entity);
+    le_renderable_button_change_state(entity->renderable, LE_RENDERABLE_BUTTON_STATE_DEFAULT);
+  }
+
+  if (is_hover_exists_before && !le_ui_event_state.is_hovered_exists && !le_ui_event_state.is_pressed_exists) {
+    le_ui_element *element = le_ui_element_get(hovered_before);
+    le_entity *entity = le_entity_get(element->entity);
+    le_renderable_button_change_state(entity->renderable, LE_RENDERABLE_BUTTON_STATE_DEFAULT);
+  }
+
+  if (le_ui_event_state.is_hovered_exists && !le_ui_event_state.is_pressed_exists) {
+    le_ui_element *element = le_ui_element_get(le_ui_event_state.hovered);
+    le_entity *entity = le_entity_get(element->entity);
+    le_renderable_button_change_state(entity->renderable, LE_RENDERABLE_BUTTON_STATE_HOVERED);
+  }
+}
+
+int le_ui_mouse_is_hovering(le_custom_data_mouse_position *mouse_position, le_ui_element_addr element_addr) {
+  le_ui_element *element = le_ui_element_get(element_addr);
+  if (element->flag_deleted) return 0;
+  le_physics_object *physics_object = le_entity_get_physics_object(element->entity);
+  return CheckCollisionPointRec((Vector2){mouse_position->x, mouse_position->y}, (Rectangle){physics_object->bounding_box.position.x, physics_object->bounding_box.position.y, physics_object->bounding_box.size.x, physics_object->bounding_box.size.y});
+}
+
+void le_ui_mouse_hover_element_get(le_custom_data_mouse_position *mouse_position) {
+  le_ui_event_state.is_hovered_exists = 0;
+  le_ui_system *active_system = &le_ui_manager.systems[le_ui_manager.active_system];
+  for (size_t icontext = 0; icontext < active_system->count; icontext ++) {
+    le_ui_context *context = &active_system->contexts[icontext];
+    if (context->flag_deleted || !context->flag_handle_events) continue;
+    for (size_t ielement = context->count - 1 ;; ielement --) {
+      le_ui_element *element = &context->elements[ielement];
+      if (!element->flag_deleted && element->flag_handle_events) {
+        le_physics_object *physics_object = le_entity_get_physics_object(element->entity);
+
+        if (CheckCollisionPointRec((Vector2){mouse_position->x, mouse_position->y}, (Rectangle){physics_object->bounding_box.position.x, physics_object->bounding_box.position.y, physics_object->bounding_box.size.x, physics_object->bounding_box.size.y})) {
+          le_ui_event_state.is_hovered_exists = 1;
+          le_ui_event_state.hovered = (le_ui_element_addr) {
+            .system_index = le_ui_manager.active_system,
+            .context_index = icontext,
+            .element_index = ielement
+          };
+
+          // ONLY GET ONE HOVERED
+          return;
+        }
+      }
+      if (ielement == 0) break;
+    }
+  }
+}
+
+// } // EVENT LISTENERS
