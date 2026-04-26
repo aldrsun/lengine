@@ -354,6 +354,8 @@ le_renderable_addr le_renderable_create(le_render_context_addr context_addr) {
       if (context->renderables[i].flag_deleted) {
         le_renderable_zero_init(&context->renderables[i]);
         renderable_addr.renderable_index = i;
+        created = 1;
+        break;
       }
     }
   }
