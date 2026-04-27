@@ -1,45 +1,62 @@
 #include "scene.h"
+#include "address.h"
+#include "container.h"
+#include "ui.h"
+#include "mouse.h"
+#include "keyboard.h"
+#include "lerror.h"
 
 #include <stdlib.h>
 
-static int active_scene_id = 0;
-static int scene_id_counter = 0;
-static le_scene_list scene_list = {
-  .scenes = NULL,
-  .count = 0,
-  .capacity = 0
-};
+le_scene_list le_scene_manager;
 
-int le_scene_create(void (*update)(float dt)) {
-  if (!scene_list.scenes) {
-    int start_capacity = 10;
-    scene_list.scenes = (le_scene*)malloc(sizeof(le_scene) * start_capacity);
-    scene_list.capacity = start_capacity;
-  } else if (scene_list.count == scene_list.capacity) {
-    scene_list.scenes = (le_scene*)realloc(scene_list.scenes, scene_list.capacity * 2);
-    scene_list.capacity *= 2;
+le_scene_addr le_scene_create(void (*update)(float dt),
+                    le_event_system_addr event_system_addr,
+                    le_render_system_addr render_system_addr,
+                    le_animation_system_addr animation_system_addr,
+                    le_ui_system_addr ui_system_addr) {
+  if (!le_scene_manager.scenes) {
+    le_scene_manager.scenes = (le_scene*)malloc(sizeof(le_scene) * 1);
+    le_scene_manager.capacity = 1;
+  } else if (le_scene_manager.count == le_scene_manager.capacity) {
+    le_scene_manager.scenes = (le_scene*)realloc(le_scene_manager.scenes, le_scene_manager.capacity * 2);
+    le_scene_manager.capacity *= 2;
   }
 
-  int new_id = scene_id_counter;
-  scene_list.scenes[scene_list.count] = (le_scene){ new_id, update };
-  scene_list.count ++;
-  scene_id_counter ++;
+  le_scene_addr new_scene_addr = le_scene_manager.count;
+  le_scene_manager.scenes[new_scene_addr] = (le_scene){
+    .update = update,
+    .event_system_addr = event_system_addr,
+    .render_system_addr = render_system_addr,
+    .animation_system_addr = animation_system_addr,
+    .ui_system_addr = ui_system_addr
+  };
 
-  return new_id;
+  le_scene_manager.count ++;
+  return new_scene_addr;
 }
 
-void le_scene_make_active(int le_scene_id) {
-  active_scene_id = le_scene_id;
+void le_scene_make_active(le_scene_addr scene_addr) {
+  le_scene_manager.active_scene_addr = scene_addr;
+
+  le_scene *scene = le_scene_get(scene_addr);
+  le_mouse_events_set_system(scene->event_system_addr);
+  le_ui_listeners_register(scene->event_system_addr);
+  le_keyboard_events_set_system(scene->event_system_addr);
 }
 
-le_scene* le_scene_get_active() {
-  for (int i = 0; i < scene_list.count; i ++) {
-    if (scene_list.scenes[i].id == active_scene_id)
-      return &scene_list.scenes[i];
-  }
-  return NULL;
+le_scene *le_scene_get(le_scene_addr scene_addr) {
+#ifdef LE_DEBUG
+  LE_BOUNDS_CHECK(le_scene_manager.count <= scene_addr,
+                  "scene", "scene_get");
+#endif // LE_DEBUG
+  return &le_scene_manager.scenes[scene_addr];
+}
+
+le_scene *le_scene_get_active() {
+  return &le_scene_manager.scenes[le_scene_manager.active_scene_addr];
 }
 
 void le_scene_clear() {
-  free(scene_list.scenes);
+  free(le_scene_manager.scenes);
 }

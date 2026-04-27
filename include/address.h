@@ -5,6 +5,8 @@
 
 #include <raylib.h>
 
+typedef size_t le_scene_addr;
+
 // { UI
 typedef size_t le_ui_system_addr;
 
