@@ -1,6 +1,6 @@
 #include "resource.h"
-#include "lerror.h"
-#include "lmemory.h"
+#include "lengine.h"
+
 #include <raylib.h>
 
 le_resource_system_list le_resource_manager;

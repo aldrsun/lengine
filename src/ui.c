@@ -1,15 +1,6 @@
 #include "ui.h"
-#include "address.h"
-#include "animation.h"
-#include "custom_data.h"
-#include "entity.h"
-#include "event.h"
-#include "lmemory.h"
-#include "lerror.h"
-#include "container.h"
-#include "mouse.h"
-#include "physics.h"
-#include "renderer.h"
+#include "lengine.h"
+
 #include <raylib.h>
 #include <stdio.h>
 #include <string.h>

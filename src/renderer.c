@@ -1,16 +1,13 @@
 #include "renderer.h"
 
+#include "lengine.h"
+
 #include <stdio.h>
 #include <string.h>
 
 #include <raylib.h>
 #include <raymath.h>
 #include <rlgl.h>
-
-#include "animation.h"
-#include "lmemory.h"
-#include "lerror.h"
-#include "container.h"
 
 
 static Matrix RotateYaw(Matrix m, float yaw) {

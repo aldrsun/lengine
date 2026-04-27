@@ -1,12 +1,5 @@
+#include "core.h"
 #include "lengine.h"
-#include "animation.h"
-#include "event.h"
-#include "keyboard.h"
-#include "mouse.h"
-#include "renderer.h"
-#include "scene.h"
-#include "ui.h"
-
 #include <raylib.h>
 
 le_event_system_addr active_event_system_addr;
