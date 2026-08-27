@@ -1,9 +1,19 @@
 #include "core.h"
 #include "lengine.h"
+#include "renderer.h"
 #include "scene.h"
+#include "timer.h"
 #include <raylib.h>
 
-void le_initialize(int width, int height, const char* title, le_scene_addr scene_addr) {
+custom_shutdown_function shutdown_function = (custom_shutdown_function) {
+  .function = NULL,
+  .value = NULL,
+};
+
+void le_initialize(int width, int height, const char* title, le_scene_addr scene_addr, custom_shutdown_function *function) {
+  if (function) {
+    shutdown_function = *function;
+  }
   le_scene_make_active(scene_addr);
   InitWindow(width, height, title);
 }
@@ -24,12 +34,22 @@ void le_run() {
       break;
     }
 
-    scene->update(dt);
+    le_timer_system_update(dt);
+
+    scene->update(scene->update_variable, dt);
+
+    if (IsWindowResized()) {
+      le_render_manager_apply_window_size((Vector2){GetScreenWidth(), GetScreenHeight()});
+    }
 
     BeginDrawing();
     ClearBackground(LIGHTGRAY);
     le_render_system_render(scene->render_system_addr);
-    DrawFPS(50, 100);
+
+    BeginMode2D(le_render_manager.window_camera);
+    DrawFPS(50, 50);
+    EndMode2D();
+
     EndDrawing();
   }
 
@@ -38,6 +58,12 @@ void le_run() {
 
 void le_shutdown() {
   TraceLog(LOG_DEBUG, "le_shutdown() called");
+  if (shutdown_function.function) {
+    int shutdown_function_error = shutdown_function.function(shutdown_function.value);
+    if(shutdown_function_error) {
+      TraceLog(LOG_DEBUG, "custom shutdown function returned an error: %d", shutdown_function_error);
+    }
+  }
   CloseWindow();
   TraceLog(LOG_DEBUG, "shutdown process finished");
 }

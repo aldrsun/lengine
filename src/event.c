@@ -72,6 +72,8 @@ void le_event_system_remove(le_event_system_addr system_addr) {
 void le_event_system_reset(le_event_system *system) {
   for (size_t j = 0; j < LE_EVENT_MAX_EVENT_TYPES; j ++) {
     if (system->event_channels[j].listeners) {
+      system->event_channels[j].count = 0;
+      system->event_channels[j].capacity = 0;
       free(system->event_channels[j].listeners);
     }
   }
@@ -82,26 +84,31 @@ void le_event_system_zero_init(le_event_system *system) {
     .flag_deleted = 0,
     .event_queue_count = 0,
   };
+  for (size_t i = 0; i < LE_EVENT_MAX_EVENT_TYPES; i++) {
+    system->event_channels[i].count = 0;
+    system->event_channels[i].capacity = 0;
+    system->event_channels[i].listeners = NULL;
+  }
 }
 
-le_event_listener_addr le_event_listener_create(le_event_channel_addr channel_addr, void (*callback)(le_data *data)) {
+le_event_listener_addr le_event_listener_create(le_event_channel_addr channel_addr, void (*callback)(void *value, le_data *data), void *value) {
   le_event_listener_addr addr = {
     .system_index = channel_addr.system_index,
     .channel_index = channel_addr.channel_index
   };
 
 #ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_event_manager.count <= channel_addr.system_index, "event_system", "event_listener_add");
-  LE_BOUNDS_CHECK(LE_EVENT_MAX_EVENT_TYPES <= channel_addr.channel_index, "event_channel", "event_listener_add");
+  LE_BOUNDS_CHECK(le_event_manager.count <= channel_addr.system_index, "event_system", "event_listener_create");
+  LE_BOUNDS_CHECK(LE_EVENT_MAX_EVENT_TYPES <= channel_addr.channel_index, "event_channel", "event_listener_create");
 #endif // LE_DEBUG
 
   le_event_channel *ec = &le_event_manager.systems[channel_addr.system_index].event_channels[channel_addr.channel_index];
-
   for (size_t i = 0; i < ec->count; i ++) {
     if (ec->listeners[i].flag_deleted) {
       le_event_listener *listener = &ec->listeners[i];
       le_event_listener_zero_init(listener);
       listener->callback = callback;
+      listener->value = value;
       addr.listener_index = i;
       return addr;
     }
@@ -125,6 +132,7 @@ le_event_listener_addr le_event_listener_create(le_event_channel_addr channel_ad
   le_event_listener *listener = &ec->listeners[lcount];
   le_event_listener_zero_init(listener);
   listener->callback = callback;
+  listener->value = value;
   addr.listener_index = lcount;
   return addr;
 }
@@ -155,12 +163,15 @@ void le_event_system_events_handle(le_event_system_addr system_addr) {
   le_event_system *sys = &le_event_manager.systems[system_addr];
   if (sys->flag_deleted) return;
   for (size_t ievent = 0; ievent < sys->event_queue_count; ievent ++) {
-    le_event_channel *ec = &sys->event_channels[sys->event_queue[ievent].type];
+    le_event_type type = sys->event_queue[ievent].type;
+    le_event_channel *ec = &sys->event_channels[type];
     for (size_t ilistener = 0; ilistener < ec->count; ilistener ++) {
       if (!ec->listeners[ilistener].flag_deleted) {
-        ec->listeners[ilistener].callback(&sys->event_queue[ievent].data);
+        ec->listeners[ilistener].callback(ec->listeners[ilistener].value, &sys->event_queue[ievent].data);
       }
     }
+    if (type < LE_EVENT_CORE_SIZE) continue;
+    free(sys->event_queue[ievent].data.custom_data);
   }
   sys->event_queue_count = 0;
 }
@@ -186,6 +197,7 @@ void le_event_dispatch(le_event_channel_addr channel_addr, le_data *data) {
   switch (channel_addr.channel_index) {
   case LE_EVENT_MOUSE_MOVE:
   case LE_EVENT_MOUSE_DRAG:
+  case LE_EVENT_MOUSE_WHEEL_DRAG:
     sys->event_queue[sys->event_queue_count].data = (le_data)data->mouse_move;
     break;
   case LE_EVENT_MOUSE_PRESS:

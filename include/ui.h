@@ -147,10 +147,10 @@ extern le_ui_listeners_data le_ui_listeners;
 
 void le_ui_listeners_register(le_event_system_addr event_system);
 
-void le_ui_mouse_move(le_data *event);
-void le_ui_mouse_press(le_data *event);
-void le_ui_mouse_release(le_data *event);
-void le_ui_mouse_drag(le_data *event);
+void le_ui_mouse_move(void *, le_data *event);
+void le_ui_mouse_press(void *, le_data *event);
+void le_ui_mouse_release(void *, le_data *event);
+void le_ui_mouse_drag(void *, le_data *event);
 
 void le_ui_mouse_handle_hover(le_data_mouse_position *mouse_move);
 

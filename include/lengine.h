@@ -17,5 +17,6 @@
 #include "mouse.h"
 #include "renderer.h"
 #include "ui.h"
+#include "timer.h"
 
 #endif // LENGINE_H

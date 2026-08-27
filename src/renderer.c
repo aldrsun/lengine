@@ -1,6 +1,7 @@
 #include "renderer.h"
 
 #include "lengine.h"
+#include "lerror.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -35,7 +36,17 @@ static Matrix RotatePitch(Matrix m, float pitch) {
 
 // CONTAINER FUNCTIONS
 // {
-le_render_system_list le_render_manager;
+le_render_system_list le_render_manager = (le_render_system_list) {
+  .systems = NULL,
+  .capacity = 0,
+  .count = 0,
+  .window_camera = (Camera2D) {
+    .offset = (Vector2) { 0.0f, 0.0f },
+    .target = (Vector2) { 0.0f, 0.0f},
+    .rotation = 0.0f,
+    .zoom = 1.0f,
+  },
+};
 
 void le_render_manager_reset() {
   if (le_render_manager.systems) {
@@ -45,6 +56,41 @@ void le_render_manager_reset() {
     free(le_render_manager.systems);
     le_render_manager.systems = NULL;
   }
+  le_render_manager.window_camera = (Camera2D) {
+    .offset = (Vector2) { 0, 0 },
+    .rotation = 0,
+    .target = (Vector2) { 0, 0 },
+    .zoom = 1
+  };
+}
+
+void le_render_manager_set_virtual_resolution(size_t width, size_t height) {
+  le_render_manager.virtual_resolution_width = width;
+  le_render_manager.virtual_resolution_height = height;
+}
+
+void le_render_manager_apply_window_size(Vector2 window_size) {
+  float scale = fminf(window_size.x / le_render_manager.virtual_resolution_width, window_size.y / le_render_manager.virtual_resolution_height);
+  float new_offset_x = (window_size.x - (le_render_manager.virtual_resolution_width * scale)) * 0.5f;
+  float new_offset_y = (window_size.y - (le_render_manager.virtual_resolution_height * scale)) * 0.5f;
+
+  for (size_t i = 0; i < le_render_manager.count; i ++) {
+    if (le_render_manager.systems[i].flag_deleted) continue;
+    for (size_t j = 0; j < le_render_manager.systems[i].count; j ++) {
+      le_render_context *context = &le_render_manager.systems[i].render_context[j];
+      if (context->flag_deleted || !context->flag_has_camera2d) continue;
+      context->camera2d.offset.x = window_size.x / 2.0f;
+      context->camera2d.offset.y = window_size.y / 2.0f;
+    }
+  }
+
+  le_render_manager.window_camera.zoom = scale;
+  le_render_manager.window_camera.offset.x = new_offset_x;
+  le_render_manager.window_camera.offset.y = new_offset_y;
+}
+
+void le_render_manager_set_window_size(Vector2 window_size) {
+  SetWindowSize(window_size.x, window_size.y);
 }
 
 void le_render_manager_set_active_context(le_render_context_addr context_addr) {
@@ -108,12 +154,6 @@ le_render_system_addr le_render_system_create() {
     .projection = CAMERA_PERSPECTIVE,
     .target = (Vector3) { 0, 0, 0 },
     .up = (Vector3) { 0, 1, 0 }
-  };
-  system->camera_2d = (Camera2D) {
-    .offset = (Vector2) { 0, 0 },
-    .rotation = 0,
-    .target = (Vector2) { 0, 0 },
-    .zoom = 1
   };
 
   return new_system_index;
@@ -288,11 +328,50 @@ void le_render_context_zero_init(le_render_context *context) {
     .capacity = 0,
     .flag_deleted = 0,
     .flag_render = 0,
+    .flag_has_camera2d = 0,
     .renderables = NULL,
     .transforms_capacity = 0,
     .transform_renderable_index = NULL,
     .transforms = NULL
   };
+}
+
+void le_render_context_camera2d_move(le_render_context_addr context_addr, Vector2 displacement) {
+  #ifdef LE_DEBUG
+  LE_BOUNDS_CHECK(le_render_manager.count <= context_addr.system_index,
+                  "render_system", "render_context_camera2d_move");
+  LE_BOUNDS_CHECK(le_render_manager.systems[context_addr.system_index].count <= context_addr.context_index,
+                  "render_context", "render_context_camera2d_move");
+#endif // LE_DEBUG
+  le_render_system *system = &le_render_manager.systems[context_addr.system_index];
+  le_render_context *context = &system->render_context[context_addr.context_index];
+
+  if (!context->flag_has_camera2d) {
+    le_error_critical("this render_context does not have a Camera2D");
+    return;
+  }
+
+  context->camera2d.target = Vector2Add(context->camera2d.target, displacement);
+  return;
+}
+
+void le_render_context_camera2d_set_zoom(le_render_context_addr context_addr, float zoom) {
+  #ifdef LE_DEBUG
+  LE_BOUNDS_CHECK(le_render_manager.count <= context_addr.system_index,
+                  "render_system", "render_context_camera2d_move");
+  LE_BOUNDS_CHECK(le_render_manager.systems[context_addr.system_index].count <= context_addr.context_index,
+                  "render_context", "render_context_camera2d_move");
+#endif // LE_DEBUG
+  le_render_system *system = &le_render_manager.systems[context_addr.system_index];
+  le_render_context *context = &system->render_context[context_addr.context_index];
+
+  if (!context->flag_has_camera2d) {
+    le_error_critical("this render_context does not have a Camera2D");
+    return;
+  }
+
+  context->camera2d.zoom = le_render_manager.window_camera.zoom * zoom;
+  return;
 }
 
 void le_renderable_reserve(le_render_context_addr context_addr, size_t count) {
@@ -855,15 +934,19 @@ void le_render_system_render(le_render_system_addr system_addr) {
   }
   EndMode3D();
 
-  BeginMode2D(system->camera_2d);
   for (size_t i = 0; i < system->count; i ++) {
     le_render_context *context = &system->render_context[i];
     if (!context->flag_deleted && context->flag_render) {
       if (context->type != LE_RENDER_CONTEXT_2D) continue;
+      if (context->flag_has_camera2d) {
+        BeginMode2D(context->camera2d);
+      } else {
+        BeginMode2D(le_render_manager.window_camera);
+      }
       le_render_context_render(context);
+      EndMode2D();
     }
   }
-  EndMode2D();
 }
 
 void le_render_context_render(le_render_context *context) {
@@ -873,6 +956,9 @@ void le_render_context_render(le_render_context *context) {
       le_renderable *renderable = &context->renderables[i];
       switch(renderable->type) {
       case LE_RENDERABLE_UNDEFINED:
+        break;
+      case LE_RENDERABLE_LINE2D:
+        le_render_line2d(&renderable->line2d);
         break;
       case LE_RENDERABLE_RECTANGLE_V:
         le_render_rectangle_v(&renderable->rectangle_v);
@@ -901,6 +987,10 @@ void le_render_context_render(le_render_context *context) {
       }
     }
   }
+}
+
+void le_render_line2d(le_renderable_line2d *line2d) {
+  DrawLineEx(line2d->start, line2d->end, line2d->thickness, line2d->color);
 }
 
 void le_render_rectangle_v(le_renderable_rectangle_v *rectangle_v) {

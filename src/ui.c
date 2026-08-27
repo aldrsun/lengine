@@ -508,21 +508,21 @@ le_ui_listeners_data le_ui_listeners;
 void le_ui_listeners_register(le_event_system_addr event_system) {
   le_ui_listeners = (le_ui_listeners_data) {
     .flag_listeners_registered = 1,
-    .le_ui_mouse_move_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_MOVE}, le_ui_mouse_move),
-    .le_ui_mouse_press_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_PRESS}, le_ui_mouse_press),
-    .le_ui_mouse_release_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_RELEASE}, le_ui_mouse_release),
-    .le_ui_mouse_drag_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_DRAG}, le_ui_mouse_drag),
+    .le_ui_mouse_move_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_MOVE}, le_ui_mouse_move, NULL),
+    .le_ui_mouse_press_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_PRESS}, le_ui_mouse_press, NULL),
+    .le_ui_mouse_release_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_RELEASE}, le_ui_mouse_release, NULL),
+    .le_ui_mouse_drag_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_DRAG}, le_ui_mouse_drag, NULL),
   };
 }
 
-void le_ui_mouse_move(le_data *event_data) {
+void le_ui_mouse_move(void *ptr, le_data *event_data) {
   le_ui_mouse_handle_hover(&(le_data_mouse_position) {
       event_data->mouse_move.x,
       event_data->mouse_move.y
     });
 }
 
-void le_ui_mouse_press(le_data *event_data) {
+void le_ui_mouse_press(void *ptr, le_data *event_data) {
   le_ui_mouse_hover_element_get(&event_data->mouse_position);
   if (le_ui_event_state.is_hovered_exists) {
     le_ui_event_state.is_pressed_exists = 1;
@@ -534,7 +534,7 @@ void le_ui_mouse_press(le_data *event_data) {
   }
 }
 
-void le_ui_mouse_release(le_data *event_data) {
+void le_ui_mouse_release(void *ptr, le_data *event_data) {
   if (le_ui_event_state.is_pressed_exists) {
     le_ui_element *element = le_ui_element_get(le_ui_event_state.pressed);
 
@@ -560,7 +560,7 @@ void le_ui_mouse_release(le_data *event_data) {
   le_ui_mouse_handle_hover(&event_data->mouse_position);
 }
 
-void le_ui_mouse_drag(le_data *event) {
+void le_ui_mouse_drag(void *ptr, le_data *event) {
   le_data_mouse_move *mouse_drag = (le_data_mouse_move*)&event->mouse_move;
   if (le_ui_event_state.is_pressed_exists && le_ui_element_get(le_ui_event_state.pressed)->is_draggable) {
     switch(le_ui_element_get(le_ui_event_state.pressed)->type) {
@@ -615,7 +615,7 @@ void le_ui_mouse_hover_element_get(le_data_mouse_position *mouse_position) {
   le_ui_system *active_system = &le_ui_manager.systems[le_ui_manager.active_system];
   for (size_t icontext = 0; icontext < active_system->count; icontext ++) {
     le_ui_context *context = &active_system->contexts[icontext];
-    if (context->flag_deleted || !context->flag_handle_events) continue;
+    if (context->flag_deleted || !context->flag_handle_events || context->count == 0) continue;
     for (size_t ielement = context->count - 1 ;; ielement --) {
       le_ui_element *element = &context->elements[ielement];
       if (!element->flag_deleted && element->flag_handle_events) {

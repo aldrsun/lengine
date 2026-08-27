@@ -18,6 +18,9 @@ typedef enum {
   LE_EVENT_MOUSE_DOWN,
   LE_EVENT_MOUSE_RELEASE,
   LE_EVENT_MOUSE_DRAG,
+
+  LE_EVENT_MOUSE_WHEEL_DRAG,
+
   LE_EVENT_KEYBOARD,
 
   LE_EVENT_CORE_SIZE
@@ -26,13 +29,14 @@ typedef enum {
 // EVENT SYSTEM ARCHITECTURE
 
 typedef struct {
-  le_event_type type;
+  size_t type;
   le_data data;
 } le_event;
 
 typedef struct {
   int flag_deleted;
-  void (*callback)(le_data *data);
+  void *value;
+  void (*callback)(void *value, le_data *data);
 } le_event_listener;
 
 typedef struct {
@@ -66,7 +70,7 @@ void le_event_system_remove(le_event_system_addr system_addr);
 void le_event_system_reset(le_event_system *system);
 void le_event_system_zero_init(le_event_system *system);
 
-le_event_listener_addr le_event_listener_create(le_event_channel_addr channel_addr, void (*callback)(le_data *data));
+le_event_listener_addr le_event_listener_create(le_event_channel_addr channel_addr, void (*callback)(void *value, le_data *data), void *value);
 void le_event_listener_remove(le_event_listener_addr listener_addr);
 void le_event_listener_zero_init(le_event_listener *listener);
 

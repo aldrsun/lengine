@@ -8,6 +8,9 @@
 #include "animation.h"
 #include "address.h"
 
+#define LE_VIRTUAL_RESOLUTION_WIDTH 1920
+#define LE_VIRTUAL_RESOLUTION_HEIGHT 1080
+
 #define LE_RENDERABLE_MESH_NODE_MAX_NEXT_COUNT 8
 #define LE_RENDERABLE_MESH_NODE_MAX_DEEP 8
 #define LE_RENDERABLE_MAX_ANIMATION_COUNT 16
@@ -15,11 +18,19 @@
 typedef Matrix le_transformation;
 typedef enum {
   LE_RENDERABLE_UNDEFINED = 0,
+  LE_RENDERABLE_LINE2D,
   LE_RENDERABLE_RECTANGLE_V,
   LE_RENDERABLE_TEXT,
   LE_RENDERABLE_BUTTON,
   LE_RENDERABLE_MESH_NODE,
 } le_renderable_type;
+
+typedef struct {
+  Vector2 start;
+  Vector2 end;
+  float thickness;
+  Color color;
+} le_renderable_line2d;
 
 typedef struct {
   Vector2 position;
@@ -79,6 +90,7 @@ typedef struct {
   le_renderable_type type;
   le_renderable_transform_addr transform_addr;
   union {
+    le_renderable_line2d line2d;
     le_renderable_rectangle_v rectangle_v;
     le_renderable_text text;
     le_renderable_button button;
@@ -99,12 +111,14 @@ typedef struct {
   size_t capacity;
   int flag_deleted;
   int flag_render;
+  int flag_has_camera2d;
   le_renderable *renderables;
   Material material;
   Mesh mesh;
   size_t transforms_capacity;
   size_t *transform_renderable_index;
   Matrix *transforms;
+  Camera2D camera2d;
 } le_render_context;
 
 typedef struct {
@@ -113,7 +127,6 @@ typedef struct {
   int flag_deleted;
   le_render_context *render_context;
   Camera3D camera_3d;
-  Camera2D camera_2d;
 } le_render_system;
 
 typedef struct {
@@ -121,10 +134,17 @@ typedef struct {
   size_t capacity;
   le_render_context_addr active_context;
   le_render_system *systems;
+  Vector2 window_size;
+  Camera2D window_camera;
+  size_t virtual_resolution_width;
+  size_t virtual_resolution_height;
 } le_render_system_list;
 
 extern le_render_system_list le_render_manager;
 void le_render_manager_reset();
+void le_render_manager_set_virtual_resolution(size_t width, size_t height);
+void le_render_manager_apply_window_size(Vector2 window_size);
+void le_render_manager_set_window_size(Vector2 window_size);
 void le_render_manager_set_active_context(le_render_context_addr context_addr);
 
 le_render_system_addr le_render_system_create();
@@ -139,6 +159,8 @@ void le_render_context_make_deactive(le_render_context_addr context_addr);
 void le_render_context_remove(le_render_context_addr addr);
 void le_render_context_reset(le_render_context *context);
 void le_render_context_zero_init(le_render_context *context);
+void le_render_context_camera2d_move(le_render_context_addr context_addr, Vector2 displacement);
+void le_render_context_camera2d_set_zoom(le_render_context_addr context_addr, float zoom);
 
 void le_renderable_reserve(le_render_context_addr context_addr, size_t count);
 le_renderable_addr le_renderable_create(le_render_context_addr context_addr);
@@ -174,6 +196,7 @@ void le_renderable_mesh_tree_scale(le_renderable_addr mesh_node_addr, Vector3 pi
 void le_render_system_render(le_render_system_addr system_addr);
 void le_render_context_render(le_render_context *context);
 
+void le_render_line2d(le_renderable_line2d *line2d);
 void le_render_rectangle_v(le_renderable_rectangle_v *rectangle_v);
 void le_render_text(le_renderable_text *text);
 void le_render_button(le_renderable_button *button);

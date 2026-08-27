@@ -5,7 +5,8 @@
 #include <stdio.h>
 
 typedef struct {
-  void (*update)(float dt);
+  void (*update)(void *variable, float dt);
+  void *update_variable;
   le_event_system_addr event_system_addr;
   le_render_system_addr render_system_addr;
   le_animation_system_addr animation_system_addr;
@@ -20,11 +21,13 @@ typedef struct {
 } le_scene_list;
 
 extern le_scene_list le_scene_manager;
-le_scene_addr le_scene_create(void (*update)(float dt),
-                    le_event_system_addr event_system_addr,
-                    le_render_system_addr render_system_addr,
-                    le_animation_system_addr animation_system_addr,
-                    le_ui_system_addr ui_system_addr);
+
+le_scene_addr le_scene_create(void (*update)(void *variable, float dt),
+                              void *update_variable,
+                              le_event_system_addr event_system_addr,
+                              le_render_system_addr render_system_addr,
+                              le_animation_system_addr animation_system_addr,
+                              le_ui_system_addr ui_system_addr);
 void le_scene_make_active(le_scene_addr le_scene_id);
 le_scene *le_scene_get(le_scene_addr scene_addr);
 le_scene *le_scene_get_active();

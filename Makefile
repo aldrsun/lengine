@@ -26,7 +26,7 @@ TEST_APP_SRC = lengine_test.c
 TEST_APP_OBJ = $(TEST_APP_SRC:.c=.o)
 TEST_APP_LDFLAGS = -L. -llengine $(LDFLAGS)
 
-all: $(LIB_NAME) lengine_test
+all: $(LIB_NAME) #lengine_test
 
 $(LIB_NAME): $(C_OBJS)
 	ar rcs $@ $(C_OBJS)
