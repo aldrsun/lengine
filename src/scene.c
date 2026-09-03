@@ -50,6 +50,9 @@ void le_scene_make_active(le_scene_addr scene_addr) {
 
   le_scene *scene = le_scene_get(scene_addr);
   le_mouse_events_set_system(scene->event_system_addr);
+  if (le_ui_listeners.flag_listeners_registered) {
+    le_ui_listeners_remove();
+  }
   le_ui_listeners_register(scene->event_system_addr);
   le_keyboard_events_set_system(scene->event_system_addr);
 }

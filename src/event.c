@@ -143,6 +143,7 @@ void le_event_listener_remove(le_event_listener_addr addr) {
   LE_BOUNDS_CHECK(LE_EVENT_MAX_EVENT_TYPES <= addr.channel_index, "event_channel", "event_listener_remove");
   LE_BOUNDS_CHECK(le_event_manager.systems[addr.system_index].event_channels[addr.channel_index].count <= addr.listener_index, "event_listener", "event_listener_remove");
 #endif // LE_DEBUG
+
   le_event_manager
     .systems[addr.system_index]
     .event_channels[addr.channel_index]
@@ -213,5 +214,6 @@ void le_event_dispatch(le_event_channel_addr channel_addr, le_data *data) {
     sys->event_queue[sys->event_queue_count].data = (le_data)data->mouse_wheel_move;
     break;
   }
+
   sys->event_queue_count ++;
 }

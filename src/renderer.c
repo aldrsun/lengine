@@ -897,20 +897,19 @@ void le_render_system_render(le_render_system_addr system_addr) {
   rlDisableDepthTest();
   rlDisableDepthMask();
 
-  BeginMode2D(system->camera2d);
   for (size_t i = 0; i < system->count; i ++) {
     le_render_context *context = &system->render_context[i];
     if (!context->flag_deleted && context->flag_render) {
       if (context->type != LE_RENDER_CONTEXT_2D) continue;
-      //if (context->flag_use_camera2d) {
-
-      //} else {
-
-      //}
+      if (context->flag_use_camera2d) {
+        BeginMode2D(system->camera2d);
+      } else {
+        BeginMode2D(le_render_manager.window_camera);
+      }
       le_render_context_render(context);
+      EndMode2D();
     }
   }
-  EndMode2D();
 }
 
 void le_render_context_render(le_render_context *context) {

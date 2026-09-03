@@ -55,6 +55,7 @@ void le_mouse_events_dispatch() {
     };
     le_event_dispatch((le_event_channel_addr){le_mouse_events_manager.active_system, LE_EVENT_MOUSE_DRAG_L}, (le_data*)&event_data);
   }
+
   if (IsMouseButtonPressed(MOUSE_RIGHT_BUTTON)) {
     le_data_mouse_position event_data = {
       .x = mouse_x, .y = mouse_y
@@ -81,6 +82,7 @@ void le_mouse_events_dispatch() {
       .x = mouse_x, .y = mouse_y,
       .delta_x = mouse_delta_x, .delta_y = mouse_delta_y
     };
+
     le_event_dispatch((le_event_channel_addr){le_mouse_events_manager.active_system, LE_EVENT_MOUSE_DRAG_R}, (le_data*)&event_data);
   }
 

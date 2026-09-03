@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <raymath.h>
 // CONTAINER FUNCTIONS
 // {
 le_ui_system_list le_ui_manager;
@@ -325,7 +326,6 @@ le_ui_element_addr le_ui_element_create(le_ui_context_addr context_addr) {
   le_ui_element *element = &ui_context->elements[ui_element_addr.element_index];
   le_ui_element_zero_init(element);
   element->entity = entity_addr;
-  TraceLog(LOG_DEBUG, "entity_created: %d, %d, %d", element->entity.system_index, element->entity.context_index, element->entity.entity_index);
   return ui_element_addr;
 }
 
@@ -515,15 +515,21 @@ void le_ui_listeners_register(le_event_system_addr event_system) {
   };
 }
 
+void le_ui_listeners_remove() {
+  le_event_listener_remove(le_ui_listeners.le_ui_mouse_move_listener);
+  le_event_listener_remove(le_ui_listeners.le_ui_mouse_press_listener);
+  le_event_listener_remove(le_ui_listeners.le_ui_mouse_release_listener);
+  le_event_listener_remove(le_ui_listeners.le_ui_mouse_drag_listener);
+}
+
 void le_ui_mouse_move(void *ptr, le_data *event_data) {
-  le_ui_mouse_handle_hover(&(le_data_mouse_position) {
-      event_data->mouse_move.x,
-      event_data->mouse_move.y
-    });
+  Vector2 mouse_position = GetScreenToWorld2D((Vector2) {event_data->mouse_move.x, event_data->mouse_move.y}, le_render_manager.window_camera);
+  le_ui_mouse_handle_hover(mouse_position);
 }
 
 void le_ui_mouse_press(void *ptr, le_data *event_data) {
-  le_ui_mouse_hover_element_get(&event_data->mouse_position);
+  Vector2 mouse_position = GetScreenToWorld2D((Vector2) { event_data->mouse_position.x, event_data->mouse_position.y}, le_render_manager.window_camera);
+  le_ui_mouse_hover_element_get(mouse_position);
   if (le_ui_event_state.is_hovered_exists) {
     le_ui_event_state.is_pressed_exists = 1;
     le_ui_event_state.pressed = le_ui_event_state.hovered;
@@ -535,10 +541,11 @@ void le_ui_mouse_press(void *ptr, le_data *event_data) {
 }
 
 void le_ui_mouse_release(void *ptr, le_data *event_data) {
+  Vector2 mouse_position = GetScreenToWorld2D((Vector2) { event_data->mouse_position.x, event_data->mouse_position.y}, le_render_manager.window_camera);
   if (le_ui_event_state.is_pressed_exists) {
     le_ui_element *element = le_ui_element_get(le_ui_event_state.pressed);
 
-    if (le_ui_mouse_is_hovering(&event_data->mouse_position, le_ui_event_state.pressed)) {
+    if (le_ui_mouse_is_hovering(mouse_position, le_ui_event_state.pressed)) {
       if (element->type == LE_UI_BUTTON) {
         le_ui_button *button_data = (le_ui_button*)&element->button;
         if (button_data->callback_press) {
@@ -557,18 +564,18 @@ void le_ui_mouse_release(void *ptr, le_data *event_data) {
 
   le_ui_event_state.is_pressed_exists = 0;
 
-  le_ui_mouse_handle_hover(&event_data->mouse_position);
+  le_ui_mouse_handle_hover(mouse_position);
 }
 
-void le_ui_mouse_drag(void *ptr, le_data *event) {
-  le_data_mouse_move *mouse_drag = (le_data_mouse_move*)&event->mouse_move;
+void le_ui_mouse_drag(void *ptr, le_data *event_data) {
+  Vector2 previous_mouse_position = GetScreenToWorld2D((Vector2) { event_data->mouse_move.x - event_data->mouse_move.delta_x,
+  event_data->mouse_move.y - event_data->mouse_move.delta_y}, le_render_manager.window_camera);
+  Vector2 mouse_position = GetScreenToWorld2D((Vector2) { event_data->mouse_move.x, event_data->mouse_move.y }, le_render_manager.window_camera);
+  Vector2 relative_delta = Vector2Subtract(mouse_position, previous_mouse_position);
   if (le_ui_event_state.is_pressed_exists && le_ui_element_get(le_ui_event_state.pressed)->is_draggable) {
     switch(le_ui_element_get(le_ui_event_state.pressed)->type) {
     case LE_UI_BUTTON:
-      le_ui_button_move(le_ui_event_state.pressed, (Vector2) {
-          mouse_drag->delta_x,
-          mouse_drag->delta_y
-        });
+      le_ui_button_move(le_ui_event_state.pressed, relative_delta);
       break;
     default:
       le_error_critical("unhandled element at ui_mouse_drag");
@@ -577,8 +584,7 @@ void le_ui_mouse_drag(void *ptr, le_data *event) {
   }
 }
 
-void le_ui_mouse_handle_hover(le_data_mouse_position *mouse_position) {
-
+void le_ui_mouse_handle_hover(Vector2 mouse_position) {
   int is_hover_exists_before = le_ui_event_state.is_hovered_exists;
   le_ui_element_addr hovered_before = le_ui_event_state.hovered;
 
@@ -603,14 +609,14 @@ void le_ui_mouse_handle_hover(le_data_mouse_position *mouse_position) {
   }
 }
 
-int le_ui_mouse_is_hovering(le_data_mouse_position *mouse_position, le_ui_element_addr element_addr) {
+int le_ui_mouse_is_hovering(Vector2 mouse_position, le_ui_element_addr element_addr) {
   le_ui_element *element = le_ui_element_get(element_addr);
   if (element->flag_deleted) return 0;
   le_physics_object *physics_object = le_entity_get_physics_object(element->entity);
-  return CheckCollisionPointRec((Vector2){mouse_position->x, mouse_position->y}, (Rectangle){physics_object->bounding_box.position.x, physics_object->bounding_box.position.y, physics_object->bounding_box.size.x, physics_object->bounding_box.size.y});
+  return CheckCollisionPointRec(mouse_position, (Rectangle){physics_object->bounding_box.position.x, physics_object->bounding_box.position.y, physics_object->bounding_box.size.x, physics_object->bounding_box.size.y});
 }
 
-void le_ui_mouse_hover_element_get(le_data_mouse_position *mouse_position) {
+void le_ui_mouse_hover_element_get(Vector2 mouse_position) {
   le_ui_event_state.is_hovered_exists = 0;
   le_ui_system *active_system = &le_ui_manager.systems[le_ui_manager.active_system];
   for (size_t icontext = 0; icontext < active_system->count; icontext ++) {
@@ -621,7 +627,7 @@ void le_ui_mouse_hover_element_get(le_data_mouse_position *mouse_position) {
       if (!element->flag_deleted && element->flag_handle_events) {
         le_physics_object *physics_object = le_entity_get_physics_object(element->entity);
 
-        if (CheckCollisionPointRec((Vector2){mouse_position->x, mouse_position->y}, (Rectangle){physics_object->bounding_box.position.x, physics_object->bounding_box.position.y, physics_object->bounding_box.size.x, physics_object->bounding_box.size.y})) {
+        if (CheckCollisionPointRec(mouse_position, (Rectangle){physics_object->bounding_box.position.x, physics_object->bounding_box.position.y, physics_object->bounding_box.size.x, physics_object->bounding_box.size.y})) {
           le_ui_event_state.is_hovered_exists = 1;
           le_ui_event_state.hovered = (le_ui_element_addr) {
             .system_index = le_ui_manager.active_system,

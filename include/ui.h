@@ -80,6 +80,7 @@ typedef struct {
   size_t count;
   le_ui_system_addr active_system;
   le_ui_context_addr active_context;
+  le_render_system_addr active_render_system;
   le_entity_system_addr active_entity_system;
   le_animation_system_addr active_animation_system;
   le_ui_system *systems;
@@ -146,15 +147,15 @@ typedef struct {
 extern le_ui_listeners_data le_ui_listeners;
 
 void le_ui_listeners_register(le_event_system_addr event_system);
+void le_ui_listeners_remove();
 
 void le_ui_mouse_move(void *, le_data *event);
 void le_ui_mouse_press(void *, le_data *event);
 void le_ui_mouse_release(void *, le_data *event);
 void le_ui_mouse_drag(void *, le_data *event);
 
-void le_ui_mouse_handle_hover(le_data_mouse_position *mouse_move);
-
-int le_ui_mouse_is_hovering(le_data_mouse_position *mouse_position, le_ui_element_addr element_addr);
-void le_ui_mouse_hover_element_get(le_data_mouse_position *mouse_position);
+void le_ui_mouse_handle_hover(Vector2 mouse_move);
+int le_ui_mouse_is_hovering(Vector2 mouse_position, le_ui_element_addr element_addr);
+void le_ui_mouse_hover_element_get(Vector2 mouse_position);
 
 #endif // LE_UI_H
