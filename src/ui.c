@@ -509,9 +509,9 @@ void le_ui_listeners_register(le_event_system_addr event_system) {
   le_ui_listeners = (le_ui_listeners_data) {
     .flag_listeners_registered = 1,
     .le_ui_mouse_move_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_MOVE}, le_ui_mouse_move, NULL),
-    .le_ui_mouse_press_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_PRESS}, le_ui_mouse_press, NULL),
-    .le_ui_mouse_release_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_RELEASE}, le_ui_mouse_release, NULL),
-    .le_ui_mouse_drag_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_DRAG}, le_ui_mouse_drag, NULL),
+    .le_ui_mouse_press_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_PRESS_L}, le_ui_mouse_press, NULL),
+    .le_ui_mouse_release_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_RELEASE_L}, le_ui_mouse_release, NULL),
+    .le_ui_mouse_drag_listener = le_event_listener_create((le_event_channel_addr){event_system, LE_EVENT_MOUSE_DRAG_L}, le_ui_mouse_drag, NULL),
   };
 }
 

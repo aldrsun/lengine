@@ -5,6 +5,15 @@
 #include "timer.h"
 #include <raylib.h>
 
+Color le_background_color = LIGHTGRAY;
+Color le_draw_fps_color = GREEN;
+void le_color_set_background(Color color) {
+  le_background_color = color;
+}
+void le_color_set_draw_fps(Color color) {
+  le_draw_fps_color = color;
+}
+
 custom_shutdown_function shutdown_function = (custom_shutdown_function) {
   .function = NULL,
   .value = NULL,
@@ -43,11 +52,11 @@ void le_run() {
     }
 
     BeginDrawing();
-    ClearBackground(LIGHTGRAY);
+    ClearBackground(le_background_color);
     le_render_system_render(scene->render_system_addr);
 
     BeginMode2D(le_render_manager.window_camera);
-    DrawFPS(50, 50);
+    DrawText(TextFormat("%d FPS", GetFPS()), 50, 50, 20, le_draw_fps_color);
     EndMode2D();
 
     EndDrawing();

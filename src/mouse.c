@@ -13,7 +13,7 @@ void le_mouse_events_dispatch() {
   int mouse_delta_x = GetMouseDelta().x;
   int mouse_delta_y = GetMouseDelta().y;
 
-  Vector2 mouse_world_pos = GetScreenToWorld2D(GetMousePosition(), le_render_manager.window_camera);
+  Vector2 mouse_world_pos = GetMousePosition();//GetScreenToWorld2D(GetMousePosition(), le_render_manager.window_camera);
   int mouse_x = (int) mouse_world_pos.x;
   int mouse_y = (int) mouse_world_pos.y;
 
@@ -21,46 +21,83 @@ void le_mouse_events_dispatch() {
 
   if (is_moved) {
     le_data_mouse_move event_data = {
-      mouse_x, mouse_y,
-      mouse_delta_x, mouse_delta_y
+      .x = mouse_x, .y = mouse_y,
+      .delta_x = mouse_delta_x, .delta_y = mouse_delta_y
     };
     le_event_dispatch((le_event_channel_addr){le_mouse_events_manager.active_system, LE_EVENT_MOUSE_MOVE}, (le_data*)&event_data);
   }
 
-  if (IsMouseButtonPressed(0)) {
+  if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
     le_data_mouse_position event_data = {
-      mouse_x, mouse_y
+      .x = mouse_x, .y = mouse_y
     };
-    le_event_dispatch((le_event_channel_addr){le_mouse_events_manager.active_system, LE_EVENT_MOUSE_PRESS}, (le_data*)&event_data);
+    le_event_dispatch((le_event_channel_addr){le_mouse_events_manager.active_system, LE_EVENT_MOUSE_PRESS_L}, (le_data*)&event_data);
   }
 
-  if (IsMouseButtonDown(0)) {
+  if (IsMouseButtonDown(MOUSE_LEFT_BUTTON)) {
     le_data_mouse_position event_data = {
-      mouse_x, mouse_y
+      .x = mouse_x, .y = mouse_y
     };
-    le_event_dispatch((le_event_channel_addr){le_mouse_events_manager.active_system, LE_EVENT_MOUSE_DOWN}, (le_data*)&event_data);
+    le_event_dispatch((le_event_channel_addr){le_mouse_events_manager.active_system, LE_EVENT_MOUSE_DOWN_L}, (le_data*)&event_data);
   }
 
-  if (IsMouseButtonReleased(0)) {
+  if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON)) {
     le_data_mouse_position event_data = {
-      mouse_x, mouse_y
+      .x = mouse_x, .y = mouse_y
     };
-    le_event_dispatch((le_event_channel_addr){le_mouse_events_manager.active_system, LE_EVENT_MOUSE_RELEASE}, (le_data*)&event_data);
+    le_event_dispatch((le_event_channel_addr){le_mouse_events_manager.active_system, LE_EVENT_MOUSE_RELEASE_L}, (le_data*)&event_data);
   }
 
-  if (IsMouseButtonDown(0) && is_moved) {
+  if (IsMouseButtonDown(MOUSE_LEFT_BUTTON) && is_moved) {
     le_data_mouse_move event_data = {
-      mouse_x, mouse_y,
-      mouse_delta_x, mouse_delta_y
+      .x = mouse_x, .y = mouse_y,
+      .delta_x = mouse_delta_x, .delta_y = mouse_delta_y
     };
-    le_event_dispatch((le_event_channel_addr){le_mouse_events_manager.active_system, LE_EVENT_MOUSE_DRAG}, (le_data*)&event_data);
+    le_event_dispatch((le_event_channel_addr){le_mouse_events_manager.active_system, LE_EVENT_MOUSE_DRAG_L}, (le_data*)&event_data);
+  }
+  if (IsMouseButtonPressed(MOUSE_RIGHT_BUTTON)) {
+    le_data_mouse_position event_data = {
+      .x = mouse_x, .y = mouse_y
+    };
+    le_event_dispatch((le_event_channel_addr){le_mouse_events_manager.active_system, LE_EVENT_MOUSE_PRESS_R}, (le_data*)&event_data);
+  }
+
+  if (IsMouseButtonDown(MOUSE_RIGHT_BUTTON)) {
+    le_data_mouse_position event_data = {
+      .x = mouse_x, .y = mouse_y
+    };
+    le_event_dispatch((le_event_channel_addr){le_mouse_events_manager.active_system, LE_EVENT_MOUSE_DOWN_R}, (le_data*)&event_data);
+  }
+
+  if (IsMouseButtonReleased(MOUSE_RIGHT_BUTTON)) {
+    le_data_mouse_position event_data = {
+      .x = mouse_x, .y = mouse_y
+    };
+    le_event_dispatch((le_event_channel_addr){le_mouse_events_manager.active_system, LE_EVENT_MOUSE_RELEASE_R}, (le_data*)&event_data);
+  }
+
+  if (IsMouseButtonDown(MOUSE_RIGHT_BUTTON) && is_moved) {
+    le_data_mouse_move event_data = {
+      .x = mouse_x, .y = mouse_y,
+      .delta_x = mouse_delta_x, .delta_y = mouse_delta_y
+    };
+    le_event_dispatch((le_event_channel_addr){le_mouse_events_manager.active_system, LE_EVENT_MOUSE_DRAG_R}, (le_data*)&event_data);
   }
 
   if (IsMouseButtonDown(MOUSE_BUTTON_MIDDLE) && is_moved) {
     le_data_mouse_move event_data = {
-      mouse_x, mouse_y,
-      mouse_delta_x, mouse_delta_y
+      .x = mouse_x, .y = mouse_y,
+      .delta_x = mouse_delta_x, .delta_y = mouse_delta_y
     };
     le_event_dispatch((le_event_channel_addr){le_mouse_events_manager.active_system, LE_EVENT_MOUSE_WHEEL_DRAG}, (le_data*)&event_data);
+  }
+
+  int mouse_wheel_move = (int)GetMouseWheelMove();
+  if (mouse_wheel_move) {
+    le_data_mouse_wheel_move event_data = {
+      .x = mouse_x, .y = mouse_y,
+      .movement = mouse_wheel_move
+    };
+    le_event_dispatch((le_event_channel_addr){le_mouse_events_manager.active_system, LE_EVENT_MOUSE_WHEEL_MOVE}, (le_data*)&event_data);
   }
 }

@@ -9,6 +9,10 @@ typedef struct {
   void *value;
 } custom_shutdown_function;
 
+void le_color_set_background(Color color);
+void le_color_set_draw_fps(Color color);
+
+
 void le_initialize(int width, int height, const char* title, le_scene_addr scene_addr, custom_shutdown_function *function);
 void le_run();
 

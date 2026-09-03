@@ -12,9 +12,15 @@ typedef struct {
   int delta_x, delta_y;
 } le_data_mouse_move;
 
+typedef struct {
+  int x, y;
+  int movement;
+} le_data_mouse_wheel_move;
+
 typedef union {
   le_data_mouse_position mouse_position;
   le_data_mouse_move mouse_move;
+  le_data_mouse_wheel_move mouse_wheel_move;
   le_animation_addr animation_addr;
   le_animation_system_addr animation_system_addr;
   le_entity_system_addr entity_system_addr;

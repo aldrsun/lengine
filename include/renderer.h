@@ -20,6 +20,7 @@ typedef enum {
   LE_RENDERABLE_UNDEFINED = 0,
   LE_RENDERABLE_LINE2D,
   LE_RENDERABLE_RECTANGLE_V,
+  LE_RENDERABLE_RECTANGLE_OUTLINED,
   LE_RENDERABLE_TEXT,
   LE_RENDERABLE_BUTTON,
   LE_RENDERABLE_MESH_NODE,
@@ -38,6 +39,13 @@ typedef struct {
   Color color_bg;
   Color color_fg;
 } le_renderable_rectangle_v;
+
+typedef struct {
+  Rectangle rectangle;
+  float thickness;
+  Color color_inside;
+  Color color_border;
+} le_renderable_rectangle_outlined;
 
 typedef struct {
   Vector2 position;
@@ -92,6 +100,7 @@ typedef struct {
   union {
     le_renderable_line2d line2d;
     le_renderable_rectangle_v rectangle_v;
+    le_renderable_rectangle_outlined rectangle_outlined;
     le_renderable_text text;
     le_renderable_button button;
     le_renderable_mesh_node mesh_node;
@@ -111,14 +120,13 @@ typedef struct {
   size_t capacity;
   int flag_deleted;
   int flag_render;
-  int flag_has_camera2d;
+  int flag_use_camera2d;
   le_renderable *renderables;
   Material material;
   Mesh mesh;
   size_t transforms_capacity;
   size_t *transform_renderable_index;
   Matrix *transforms;
-  Camera2D camera2d;
 } le_render_context;
 
 typedef struct {
@@ -126,7 +134,8 @@ typedef struct {
   size_t capacity;
   int flag_deleted;
   le_render_context *render_context;
-  Camera3D camera_3d;
+  Camera3D camera3d;
+  Camera2D camera2d;
 } le_render_system;
 
 typedef struct {
@@ -159,8 +168,6 @@ void le_render_context_make_deactive(le_render_context_addr context_addr);
 void le_render_context_remove(le_render_context_addr addr);
 void le_render_context_reset(le_render_context *context);
 void le_render_context_zero_init(le_render_context *context);
-void le_render_context_camera2d_move(le_render_context_addr context_addr, Vector2 displacement);
-void le_render_context_camera2d_set_zoom(le_render_context_addr context_addr, float zoom);
 
 void le_renderable_reserve(le_render_context_addr context_addr, size_t count);
 le_renderable_addr le_renderable_create(le_render_context_addr context_addr);
@@ -198,6 +205,7 @@ void le_render_context_render(le_render_context *context);
 
 void le_render_line2d(le_renderable_line2d *line2d);
 void le_render_rectangle_v(le_renderable_rectangle_v *rectangle_v);
+void le_render_rectangle_outlined(le_renderable_rectangle_outlined *rectangle_outlined);
 void le_render_text(le_renderable_text *text);
 void le_render_button(le_renderable_button *button);
 

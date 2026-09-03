@@ -196,14 +196,21 @@ void le_event_dispatch(le_event_channel_addr channel_addr, le_data *data) {
   sys->event_queue[sys->event_queue_count].data.custom_data = data;
   switch (channel_addr.channel_index) {
   case LE_EVENT_MOUSE_MOVE:
-  case LE_EVENT_MOUSE_DRAG:
+  case LE_EVENT_MOUSE_DRAG_L:
+  case LE_EVENT_MOUSE_DRAG_R:
   case LE_EVENT_MOUSE_WHEEL_DRAG:
     sys->event_queue[sys->event_queue_count].data = (le_data)data->mouse_move;
     break;
-  case LE_EVENT_MOUSE_PRESS:
-  case LE_EVENT_MOUSE_DOWN:
-  case LE_EVENT_MOUSE_RELEASE:
+  case LE_EVENT_MOUSE_PRESS_L:
+  case LE_EVENT_MOUSE_PRESS_R:
+  case LE_EVENT_MOUSE_DOWN_L:
+  case LE_EVENT_MOUSE_DOWN_R:
+  case LE_EVENT_MOUSE_RELEASE_L:
+  case LE_EVENT_MOUSE_RELEASE_R:
     sys->event_queue[sys->event_queue_count].data = (le_data)data->mouse_position;
+    break;
+  case LE_EVENT_MOUSE_WHEEL_MOVE:
+    sys->event_queue[sys->event_queue_count].data = (le_data)data->mouse_wheel_move;
     break;
   }
   sys->event_queue_count ++;
