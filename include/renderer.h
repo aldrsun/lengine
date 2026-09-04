@@ -78,19 +78,39 @@ typedef enum {
   LE_RENDERABLE_BUTTON_STATE_PRESSED
 } le_renderable_button_state;
 
+typedef enum {
+  LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR,
+  LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE,
+} le_renderable_button_render_type;
+
 typedef struct {
-  Vector2 position;
-  Vector2 size;
   Vector2 text_relative_position;
   float font_size;
   float font_spacing;
-  le_renderable_button_state state;
   Color color_current;
   Color color_default;
   Color color_hover;
   Color color_press;
   Color color_foreground;
   char *text;
+} le_renderable_button_render_type_color;
+
+typedef struct {
+  le_texture_label texture_current;
+  le_texture_label texture_default;
+  le_texture_label texture_hover;
+  le_texture_label texture_press;
+} le_renderable_button_render_type_texture;
+
+typedef struct {
+  Vector2 position;
+  Vector2 size;
+  le_renderable_button_render_type render_type;
+  le_renderable_button_state state;
+  union {
+    le_renderable_button_render_type_color color_data;
+    le_renderable_button_render_type_texture texture_data;
+  };
 } le_renderable_button;
 
 typedef struct {
@@ -142,6 +162,7 @@ typedef struct {
   size_t count;
   size_t capacity;
   le_render_context_addr active_context;
+  le_resource_system_addr resource_system_addr;
   le_render_system *systems;
   Vector2 window_size;
   Camera2D window_camera;
@@ -151,6 +172,7 @@ typedef struct {
 
 extern le_render_system_list le_render_manager;
 void le_render_manager_reset();
+void le_render_manager_set_resource_system(le_resource_system_addr resource_system_addr);
 void le_render_manager_set_virtual_resolution(size_t width, size_t height);
 void le_render_manager_apply_window_size(Vector2 window_size);
 void le_render_manager_set_window_size(Vector2 window_size);
@@ -207,7 +229,8 @@ void le_render_line2d(le_renderable_line2d *line2d);
 void le_render_rectangle_v(le_renderable_rectangle_v *rectangle_v);
 void le_render_rectangle_outlined(le_renderable_rectangle_outlined *rectangle_outlined);
 void le_render_text(le_renderable_text *text);
-void le_render_button(le_renderable_button *button);
+void le_render_button_color(le_renderable_button *button);
+void le_render_button_texture(le_renderable_button *button);
 
 void le_render_mesh_context(le_render_context *context);
 le_renderable_mesh_next_nodes le_render_mesh_node(void *mesh_node); // returns next node

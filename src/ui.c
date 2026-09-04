@@ -456,21 +456,41 @@ le_ui_element_addr le_ui_button_create(le_ui_context_addr context_addr,
   renderable->type = LE_RENDERABLE_BUTTON;
   le_physics_object *physics_object = le_physics_object_get(entity->physics_object);
 
-  renderable->button = (le_renderable_button) {
-    .position = button_create_data->position,
-    .size = button_create_data->size,
-    .font_size = button_create_data->font_size,
-    .font_spacing = button_create_data->font_spacing,
-    .state = LE_RENDERABLE_BUTTON_STATE_DEFAULT,
-    .color_current = button_create_data->color_default,
-    .color_default = button_create_data->color_default,
-    .color_hover = button_create_data->color_hover,
-    .color_press = button_create_data->color_press,
-    .color_foreground = button_create_data->color_foreground,
-  };
-  renderable->button.text = le_malloc(strlen(button_create_data->text) + 1);
-  memcpy(renderable->button.text, button_create_data->text, strlen(button_create_data->text) + 1);
-
+  if (button_create_data->render_type ==
+      LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR) {
+    renderable->button = (le_renderable_button){
+        .position = button_create_data->position,
+        .size = button_create_data->size,
+        .state = LE_RENDERABLE_BUTTON_STATE_DEFAULT,
+        .render_type = LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR,
+        .color_data = (le_renderable_button_render_type_color){
+            .font_size = button_create_data->color_data.font_size,
+            .font_spacing = button_create_data->color_data.font_spacing,
+            .color_current = button_create_data->color_data.color_default,
+            .color_default = button_create_data->color_data.color_default,
+            .color_hover = button_create_data->color_data.color_hover,
+            .color_press = button_create_data->color_data.color_press,
+            .color_foreground = button_create_data->color_data.color_foreground,
+        }};
+    renderable->button.color_data.text =
+        le_malloc(strlen(button_create_data->color_data.text) + 1);
+    memcpy(renderable->button.color_data.text,
+           button_create_data->color_data.text,
+           strlen(button_create_data->color_data.text) + 1);
+  } else if (button_create_data->render_type ==
+             LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE) {
+    renderable->button = (le_renderable_button){
+        .position = button_create_data->position,
+        .size = button_create_data->size,
+        .state = LE_RENDERABLE_BUTTON_STATE_DEFAULT,
+        .render_type = LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE,
+        .texture_data = (le_renderable_button_render_type_texture){
+          .texture_default = button_create_data->texture_data.texture_default,
+          .texture_current = button_create_data->texture_data.texture_default,
+          .texture_hover = button_create_data->texture_data.texture_hover,
+          .texture_press = button_create_data->texture_data.texture_press,
+        }};
+  }
   *physics_object = (le_physics_object) {
     .bounding_box.position = (Vector3){ button_create_data->position.x, button_create_data->position.y, 0 },
     .bounding_box.size = (Vector3){ button_create_data->size.x, button_create_data->size.y, 0 },

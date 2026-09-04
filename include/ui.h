@@ -4,6 +4,7 @@
 #include "address.h"
 #include "animation.h"
 #include "custom_data.h"
+#include "renderer.h"
 
 #define LE_UI_ELEMENT_MAX_ANIMATION_COUNT 10
 #define LE_UI_ELEMENT_REMOVE_QUEUE_CAPACITY 100
@@ -23,13 +24,12 @@ typedef struct {
   int is_draggable;
   Vector2 position;
   Vector2 size;
-  float font_size;
-  float font_spacing;
-  Color color_default;
-  Color color_hover;
-  Color color_press;
-  Color color_foreground;
-  char *text;
+
+  le_renderable_button_render_type render_type;
+  union {
+    le_renderable_button_render_type_color color_data;
+    le_renderable_button_render_type_texture texture_data;
+  };
   le_data *callback_hover_data;
   le_data *callback_press_data;
   le_data *callback_drag_data;
