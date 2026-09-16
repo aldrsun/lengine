@@ -63,5 +63,6 @@ void le_physics_object_zero_init(le_physics_object *object);
 
 void le_physics_object_set_position(le_physics_object_addr object_addr, Vector3 position);
 void le_physics_object_move(le_physics_object_addr object_addr, Vector3 displacement);
+void le_physics_object_set_size(le_physics_object_addr object_addr, Vector3 size);
 
 #endif // PHYSICS_H

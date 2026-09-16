@@ -77,8 +77,8 @@ void le_render_manager_apply_window_size(Vector2 window_size) {
   for (size_t i = 0; i < le_render_manager.count; i++) {
     if (le_render_manager.systems[i].flag_deleted)
       continue;
-    // le_render_manager.systems[i].camera2d.offset.x = window_size.x / 2.0f;
-    // le_render_manager.systems[i].camera2d.offset.y = window_size.y / 2.0f;
+    le_render_manager.systems[i].camera2d.offset.x = window_size.x / 2.0f;
+    le_render_manager.systems[i].camera2d.offset.y = window_size.y / 2.0f;
   }
 
   le_render_manager.window_camera.zoom = scale;
@@ -296,6 +296,26 @@ void le_render_context_remove(le_render_context_addr context_addr) {
   render_context->flag_deleted = 1;
 }
 
+void le_render_context_clear(le_render_context_addr context_addr) {
+#ifdef LE_DEBUG
+  if (le_render_manager.count <= context_addr.system_index) {
+    le_error_out_of_bounds("render system");
+    return;
+  }
+
+  if (le_render_manager.systems[context_addr.system_index].count <=
+      context_addr.context_index) {
+    le_error_out_of_bounds("render context");
+    return;
+  }
+#endif
+  le_render_context *render_context =
+      &le_render_manager.systems[context_addr.system_index]
+           .render_context[context_addr.context_index];
+
+  le_render_context_reset(render_context);
+}
+
 void le_render_context_reset(le_render_context *context) {
   if (!context) {
     le_error_not_found("render context");
@@ -311,11 +331,15 @@ void le_render_context_reset(le_render_context *context) {
     free(context->transforms);
     context->transforms = NULL;
   }
+  context->transforms_capacity = 0;
 
   if (context->renderables) {
     free(context->renderables);
     context->renderables = NULL;
   }
+  context->capacity = 0;
+  context->count = 0;
+  context->count_alive = 0;
 }
 
 void le_render_context_zero_init(le_render_context *context) {
@@ -669,6 +693,28 @@ void le_renderable_ui_move(le_renderable_addr renderable_addr,
     break;
   }
 }
+void le_renderable_ui_set_size(le_renderable_addr renderable_addr,
+                           Vector2 size) {
+  le_renderable *renderable = le_renderable_get(renderable_addr);
+  switch (renderable->type) {
+  case LE_RENDERABLE_UNDEFINED:
+    break;
+  case LE_RENDERABLE_RECTANGLE_V:
+    le_renderable_rectangle_v_set_size(&renderable->rectangle_v, size);
+    break;
+  case LE_RENDERABLE_TEXT:
+    le_renderable_text_set_size(&renderable->text, size);
+    break;
+  case LE_RENDERABLE_BUTTON:
+    le_renderable_button_set_size(&renderable->button, size);
+    break;
+  default:
+#ifdef LE_DEBUG
+    le_error_critical("Unhandled type for renderable_set_size");
+#endif
+    break;
+  }
+}
 
 void le_renderable_rectangle_v_set_position(
     le_renderable_rectangle_v *rectangle_v, Vector2 position) {
@@ -681,6 +727,10 @@ void le_renderable_rectangle_v_move(le_renderable_rectangle_v *rectangle_v,
   rectangle_v->position.y += displacement.y;
 }
 
+void le_renderable_rectangle_v_set_size(__attribute__((unused)) le_renderable_rectangle_v *rectangle_v, __attribute__((unused)) Vector2 size) {
+  le_error_critical("le_renderable_rectangle_v_set_size did not implemented yet");
+}
+
 void le_renderable_text_set_position(le_renderable_text *text,
                                      Vector2 position) {
   text->position = position;
@@ -690,6 +740,11 @@ void le_renderable_text_move(le_renderable_text *text, Vector2 displacement) {
   text->position.x += displacement.x;
   text->position.y += displacement.y;
 }
+
+void le_renderable_text_set_size(__attribute__((unused)) le_renderable_text *text, __attribute__((unused)) Vector2 size) {
+  le_error_critical("le_renderable_text_set_size did not implemented yet");
+}
+
 
 void le_renderable_button_initialize(le_renderable_button *button) {
   if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR) {
@@ -704,7 +759,7 @@ void le_renderable_button_initialize(le_renderable_button *button) {
     button->color_data.text_relative_position.y =
         (button->size.y - text_size.y) / 2;
   } else if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE) {
-    button->texture_data.texture_current = button->texture_data.texture_default;
+    button->texture_data.tint = WHITE;
   }
 }
 
@@ -725,6 +780,10 @@ void le_renderable_button_move(le_renderable_button *button,
                                Vector2 displacement) {
   button->position.x += displacement.x;
   button->position.y += displacement.y;
+}
+
+void le_renderable_button_set_size(le_renderable_button *button, Vector2 size) {
+  button->size = size;
 }
 
 void le_renderable_mesh_tree_set_position(le_renderable_addr mesh_node_addr,
@@ -931,14 +990,13 @@ void le_renderable_button_change_state(
   } else if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE) {
     switch (button_state) {
     case LE_RENDERABLE_BUTTON_STATE_DEFAULT:
-      button->texture_data.texture_current =
-          button->texture_data.texture_default;
+      button->texture_data.tint = WHITE;
       break;
     case LE_RENDERABLE_BUTTON_STATE_HOVERED:
-      button->texture_data.texture_current = button->texture_data.texture_hover;
+      button->texture_data.tint = (Color){210, 210, 210, 255};
       break;
     case LE_RENDERABLE_BUTTON_STATE_PRESSED:
-      button->texture_data.texture_current = button->texture_data.texture_press;
+      button->texture_data.tint = (Color){150, 150, 150, 255};
       break;
     };
   }
@@ -999,8 +1057,14 @@ void le_render_context_render(le_render_context *context) {
       case LE_RENDERABLE_RECTANGLE_OUTLINED:
         le_render_rectangle_outlined(&renderable->rectangle_outlined);
         break;
+      case LE_RENDERABLE_RECTANGLE_TEXTURED:
+        le_render_rectangle_textured(&renderable->rectangle_textured);
+        break;
       case LE_RENDERABLE_TEXT:
         le_render_text(&renderable->text);
+        break;
+      case LE_RENDERABLE_TEXT_EX:
+        le_render_text_ex(&renderable->text_ex);
         break;
       case LE_RENDERABLE_BUTTON:
         if (renderable->button.render_type ==
@@ -1050,14 +1114,43 @@ void le_render_rectangle_outlined(
                        rectangle_outlined->color_border);
 }
 
+void le_render_rectangle_textured(
+    le_renderable_rectangle_textured *rectangle_textured) {
+  Texture2D *texture =
+      &le_resource_manager.systems[le_render_manager.resource_system_addr]
+           .texture_list.textures[rectangle_textured->texture]
+           .texture;
+  DrawTexturePro(
+      *texture, (Rectangle){0.0f, 0.0f, texture->width, texture->height},
+      (Rectangle){rectangle_textured->position.x,
+                  rectangle_textured->position.y, rectangle_textured->size.x,
+                  rectangle_textured->size.y},
+      (Vector2){0.0f, 0.0f}, 0.0f, WHITE);
+}
+
 void le_render_text(le_renderable_text *text) {
   DrawText(text->text, text->position.x, text->position.y, text->font_size,
            text->color);
 }
 
+void le_render_text_ex(le_renderable_text_ex *text_ex) {
+  Font *font =
+      &le_resource_manager.systems[le_render_manager.resource_system_addr]
+           .font_list.fonts[text_ex->font]
+           .font;
+  DrawTextEx(*font, text_ex->text, text_ex->position, text_ex->font_size,
+             text_ex->spacing, text_ex->tint);
+}
+
 void le_render_button_color(le_renderable_button *button) {
   DrawRectangleV(button->position, button->size,
                  button->color_data.color_current);
+  if (button->color_data.border_thickness > 0.001f) {
+    DrawRectangleLinesEx((Rectangle){button->position.x, button->position.y,
+                                     button->size.x, button->size.y},
+                         button->color_data.border_thickness,
+                         button->color_data.color_border);
+  }
   DrawTextEx(
       GetFontDefault(), button->color_data.text,
       (Vector2){
@@ -1070,13 +1163,13 @@ void le_render_button_color(le_renderable_button *button) {
 void le_render_button_texture(le_renderable_button *button) {
   Texture2D *texture =
       &le_resource_manager.systems[le_render_manager.resource_system_addr]
-           .texture_list.textures[button->texture_data.texture_current]
+           .texture_list.textures[button->texture_data.texture]
            .texture;
   DrawTexturePro(*texture,
                  (Rectangle){0.0f, 0.0f, texture->width, texture->height},
                  (Rectangle){button->position.x, button->position.y,
                              button->size.x, button->size.y},
-                 (Vector2){0.0f, 0.0f}, 0.0f, WHITE);
+                 (Vector2){0.0f, 0.0f}, 0.0f, button->texture_data.tint);
 }
 
 void le_render_mesh_context(le_render_context *context) {

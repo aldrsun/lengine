@@ -17,10 +17,20 @@ typedef struct {
   int movement;
 } le_data_mouse_wheel_move;
 
+typedef struct {
+  int x, y;
+} le_data_window_resize;
+
+typedef struct {
+  int keycode;
+  int character;
+} le_data_key;
+
 typedef union {
   le_data_mouse_position mouse_position;
   le_data_mouse_move mouse_move;
   le_data_mouse_wheel_move mouse_wheel_move;
+  le_data_key key;
   le_animation_addr animation_addr;
   le_animation_system_addr animation_system_addr;
   le_entity_system_addr entity_system_addr;
@@ -35,6 +45,10 @@ typedef union {
   le_ui_system_addr ui_system_addr;
   le_ui_context_addr ui_context_addr;
   le_ui_element_addr ui_element_addr;
+
+  le_data_window_resize window_resize;
+
+  size_t sizet;
   void *custom_data;
 } le_data;
 

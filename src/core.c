@@ -48,6 +48,9 @@ void le_run() {
     scene->update(scene->update_variable, dt);
 
     if (IsWindowResized()) {
+      le_data event_data;
+      event_data.window_resize = (le_data_window_resize) { GetScreenWidth(), GetScreenHeight() };
+      le_event_dispatch((le_event_channel_addr){.system_index = scene->event_system_addr, LE_EVENT_WINDOW_RESIZE}, &event_data);
       le_render_manager_apply_window_size((Vector2){GetScreenWidth(), GetScreenHeight()});
     }
 

@@ -21,7 +21,9 @@ typedef enum {
   LE_RENDERABLE_LINE2D,
   LE_RENDERABLE_RECTANGLE_V,
   LE_RENDERABLE_RECTANGLE_OUTLINED,
+  LE_RENDERABLE_RECTANGLE_TEXTURED,
   LE_RENDERABLE_TEXT,
+  LE_RENDERABLE_TEXT_EX,
   LE_RENDERABLE_BUTTON,
   LE_RENDERABLE_MESH_NODE,
 } le_renderable_type;
@@ -49,10 +51,25 @@ typedef struct {
 
 typedef struct {
   Vector2 position;
+  Vector2 size;
+  le_texture_label texture;
+} le_renderable_rectangle_textured;
+
+typedef struct {
+  Vector2 position;
   size_t font_size;
   Color color;
   char *text;
 } le_renderable_text;
+
+typedef struct {
+  le_font_label font;
+  Vector2 position;
+  size_t font_size;
+  float spacing;
+  Color tint;
+  char *text;
+} le_renderable_text_ex;
 
 typedef struct {
   size_t next_mesh_count;
@@ -87,6 +104,8 @@ typedef struct {
   Vector2 text_relative_position;
   float font_size;
   float font_spacing;
+  float border_thickness;
+  Color color_border;
   Color color_current;
   Color color_default;
   Color color_hover;
@@ -96,10 +115,8 @@ typedef struct {
 } le_renderable_button_render_type_color;
 
 typedef struct {
-  le_texture_label texture_current;
-  le_texture_label texture_default;
-  le_texture_label texture_hover;
-  le_texture_label texture_press;
+  Color tint;
+  le_texture_label texture;
 } le_renderable_button_render_type_texture;
 
 typedef struct {
@@ -121,7 +138,9 @@ typedef struct {
     le_renderable_line2d line2d;
     le_renderable_rectangle_v rectangle_v;
     le_renderable_rectangle_outlined rectangle_outlined;
+    le_renderable_rectangle_textured rectangle_textured;
     le_renderable_text text;
+    le_renderable_text_ex text_ex;
     le_renderable_button button;
     le_renderable_mesh_node mesh_node;
   };
@@ -188,6 +207,7 @@ le_render_context *le_render_context_get(le_render_context_addr context_addr);
 void le_render_context_make_active(le_render_context_addr context_addr);
 void le_render_context_make_deactive(le_render_context_addr context_addr);
 void le_render_context_remove(le_render_context_addr addr);
+void le_render_context_clear(le_render_context_addr addr);
 void le_render_context_reset(le_render_context *context);
 void le_render_context_zero_init(le_render_context *context);
 
@@ -203,18 +223,22 @@ void le_renderable_zero_init(le_renderable *renderable);
 Vector2 le_renderable_ui_get_position(le_renderable_addr renderable_addr);
 void le_renderable_ui_set_position(le_renderable_addr renderable_addr, Vector2 position);
 void le_renderable_ui_move(le_renderable_addr renderable_addr, Vector2 displacement);
+void le_renderable_ui_set_size(le_renderable_addr renderable_addr, Vector2 size);
 
 void le_renderable_rectangle_v_set_position(le_renderable_rectangle_v *rectangle_v, Vector2 position);
 void le_renderable_rectangle_v_move(le_renderable_rectangle_v *rectangle_v, Vector2 displacement);
+void le_renderable_rectangle_v_set_size(le_renderable_rectangle_v *rectangle_v, Vector2 size);
 
 void le_renderable_text_reset(le_renderable_text *text);
 void le_renderable_text_set_position(le_renderable_text *text, Vector2 position);
 void le_renderable_text_move(le_renderable_text *text, Vector2 displacement);
+void le_renderable_text_set_size(le_renderable_text *text, Vector2 size);
 
 void le_renderable_button_initialize(le_renderable_button *button);
 void le_renderable_button_reset(le_renderable_button *button);
 void le_renderable_button_set_position(le_renderable_button *button, Vector2 position);
 void le_renderable_button_move(le_renderable_button *button, Vector2 displacement);
+void le_renderable_button_set_size(le_renderable_button *button, Vector2 size);
 void le_renderable_button_change_state(le_renderable_addr renderable_addr, le_renderable_button_state button_state);
 
 void le_renderable_mesh_tree_set_position(le_renderable_addr mesh_node_addr, Vector3 position, le_animation *owner_animation);
@@ -228,7 +252,9 @@ void le_render_context_render(le_render_context *context);
 void le_render_line2d(le_renderable_line2d *line2d);
 void le_render_rectangle_v(le_renderable_rectangle_v *rectangle_v);
 void le_render_rectangle_outlined(le_renderable_rectangle_outlined *rectangle_outlined);
+void le_render_rectangle_textured(le_renderable_rectangle_textured *rectangle_textured);
 void le_render_text(le_renderable_text *text);
+void le_render_text_ex(le_renderable_text_ex *text_ex);
 void le_render_button_color(le_renderable_button *button);
 void le_render_button_texture(le_renderable_button *button);
 

@@ -213,6 +213,9 @@ void le_event_dispatch(le_event_channel_addr channel_addr, le_data *data) {
   case LE_EVENT_MOUSE_WHEEL_MOVE:
     sys->event_queue[sys->event_queue_count].data = (le_data)data->mouse_wheel_move;
     break;
+  case LE_EVENT_KEYBOARD:
+    sys->event_queue[sys->event_queue_count].data = (le_data)data->key;
+    break;
   }
 
   sys->event_queue_count ++;

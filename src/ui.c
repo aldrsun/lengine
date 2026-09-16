@@ -186,6 +186,9 @@ le_ui_context_addr le_ui_context_create(le_ui_system_addr system_addr) {
   le_ui_context *context = &ui_system->contexts[new_context_index];
   le_ui_context_zero_init(context);
   context->entity_context = entity_contex;
+  context->camera_2d = NULL;
+  context->render_to_physics_transformation = NULL;
+  context->physics_to_render_transformation = NULL;
   addr.context_index = new_context_index;
   return addr;
 }
@@ -329,6 +332,16 @@ le_ui_element_addr le_ui_element_create(le_ui_context_addr context_addr) {
   return ui_element_addr;
 }
 
+void le_ui_element_disable(le_ui_element_addr element_addr) {
+  le_ui_element_get_renderable_ptr(element_addr)->type = LE_RENDERABLE_UNDEFINED;
+  le_ui_element_get(element_addr)->flag_handle_events = 0;
+}
+
+void le_ui_element_enable(le_ui_element_addr element_addr) {
+  le_ui_element_get_renderable_ptr(element_addr)->type = LE_RENDERABLE_BUTTON;
+  le_ui_element_get(element_addr)->flag_handle_events = 1;
+}
+
 le_ui_element *le_ui_element_get(le_ui_element_addr element_addr) {
   return &le_ui_manager
     .systems[element_addr.system_index]
@@ -339,6 +352,10 @@ le_ui_element *le_ui_element_get(le_ui_element_addr element_addr) {
 le_entity_addr le_ui_element_get_entity_addr(le_ui_element_addr element_addr) {
   le_ui_element *element = le_ui_element_get(element_addr);
   return element->entity;
+}
+
+le_renderable *le_ui_element_get_renderable_ptr(le_ui_element_addr element_addr) {
+  return le_entity_get_renderable(le_ui_element_get_entity_addr(element_addr));
 }
 
 void le_ui_element_set_position(le_ui_element_addr element_addr, Vector2 position) {
@@ -471,6 +488,8 @@ le_ui_element_addr le_ui_button_create(le_ui_context_addr context_addr,
             .color_hover = button_create_data->color_data.color_hover,
             .color_press = button_create_data->color_data.color_press,
             .color_foreground = button_create_data->color_data.color_foreground,
+            .color_border = button_create_data->color_data.color_border,
+            .border_thickness = button_create_data->color_data.border_thickness,
         }};
     renderable->button.color_data.text =
         le_malloc(strlen(button_create_data->color_data.text) + 1);
@@ -485,10 +504,7 @@ le_ui_element_addr le_ui_button_create(le_ui_context_addr context_addr,
         .state = LE_RENDERABLE_BUTTON_STATE_DEFAULT,
         .render_type = LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE,
         .texture_data = (le_renderable_button_render_type_texture){
-          .texture_default = button_create_data->texture_data.texture_default,
-          .texture_current = button_create_data->texture_data.texture_default,
-          .texture_hover = button_create_data->texture_data.texture_hover,
-          .texture_press = button_create_data->texture_data.texture_press,
+          .texture = button_create_data->texture_data.texture,
         }};
   }
   *physics_object = (le_physics_object) {
@@ -505,12 +521,22 @@ void le_ui_button_set_position(le_ui_element_addr button_addr, Vector2 position)
   le_ui_element *button = le_ui_element_get(button_addr);
   le_entity *entity = le_entity_get(button->entity);
 
-  le_renderable_ui_set_position(entity->renderable, position);
+  le_ui_context *context = le_ui_context_get((le_ui_context_addr){button_addr.system_index, button_addr.context_index});
+  Vector2 position_render = position;
+  if (context->physics_to_render_transformation) {
+    position_render = context->physics_to_render_transformation(position);
+  }
+  le_renderable_ui_set_position(entity->renderable, position_render);
+
   le_physics_object_set_position(entity->physics_object, (Vector3) {position.x, position.y, 0});
 }
 
 void le_ui_button_move(le_ui_element_addr button_addr, Vector2 displacement) {
   le_ui_element *button = le_ui_element_get(button_addr);
+  le_ui_context *ui_context = le_ui_context_get((le_ui_context_addr){button_addr.system_index, button_addr.context_index});
+  if (ui_context->camera_2d && ui_context->render_to_physics_transformation) {
+    displacement = ui_context->render_to_physics_transformation(GetScreenToWorld2D(displacement, *ui_context->camera_2d));
+  }
   le_entity *entity = le_entity_get(button->entity);
 
   le_renderable_addr renderable_addr = entity->renderable;
@@ -518,6 +544,26 @@ void le_ui_button_move(le_ui_element_addr button_addr, Vector2 displacement) {
 
   le_physics_object_addr physics_object_addr = entity->physics_object;
   le_physics_object_move(physics_object_addr, (Vector3) {displacement.x, displacement.y, 0});
+}
+
+void le_ui_button_set_size(le_ui_element_addr button_addr, Vector2 size) {
+  le_ui_element *button = le_ui_element_get(button_addr);
+  le_entity *entity = le_entity_get(button->entity);
+
+  le_ui_context *context = le_ui_context_get((le_ui_context_addr){button_addr.system_index, button_addr.context_index});
+  Vector2 size_render = size;
+  if (context->physics_to_render_transformation) {
+    size_render = context->physics_to_render_transformation(size);
+    size_render.y = -size_render.y;
+    le_renderable *renderable = le_renderable_get(entity->renderable);
+    renderable->button.position.y -= size_render.y;
+  }
+
+  le_renderable_addr renderable_addr = entity->renderable;
+  le_renderable_ui_set_size(renderable_addr, size_render);
+
+  le_physics_object_addr physics_object_addr = entity->physics_object;
+  le_physics_object_set_size(physics_object_addr, (Vector3) {size.x, size.y, 0});
 }
 
 // EVENT LISTENERS
@@ -639,15 +685,19 @@ int le_ui_mouse_is_hovering(Vector2 mouse_position, le_ui_element_addr element_a
 void le_ui_mouse_hover_element_get(Vector2 mouse_position) {
   le_ui_event_state.is_hovered_exists = 0;
   le_ui_system *active_system = &le_ui_manager.systems[le_ui_manager.active_system];
-  for (size_t icontext = 0; icontext < active_system->count; icontext ++) {
+  for (size_t icontext = active_system->count - 1 ;; icontext --) {
     le_ui_context *context = &active_system->contexts[icontext];
+    Vector2 mouse_position_final = mouse_position;
+    if (context->camera_2d && context->render_to_physics_transformation) {
+      mouse_position_final = context->render_to_physics_transformation(GetScreenToWorld2D(mouse_position, *context->camera_2d));
+    }
     if (context->flag_deleted || !context->flag_handle_events || context->count == 0) continue;
     for (size_t ielement = context->count - 1 ;; ielement --) {
       le_ui_element *element = &context->elements[ielement];
       if (!element->flag_deleted && element->flag_handle_events) {
         le_physics_object *physics_object = le_entity_get_physics_object(element->entity);
 
-        if (CheckCollisionPointRec(mouse_position, (Rectangle){physics_object->bounding_box.position.x, physics_object->bounding_box.position.y, physics_object->bounding_box.size.x, physics_object->bounding_box.size.y})) {
+        if (CheckCollisionPointRec(mouse_position_final, (Rectangle){physics_object->bounding_box.position.x, physics_object->bounding_box.position.y, physics_object->bounding_box.size.x, physics_object->bounding_box.size.y})) {
           le_ui_event_state.is_hovered_exists = 1;
           le_ui_event_state.hovered = (le_ui_element_addr) {
             .system_index = le_ui_manager.active_system,
@@ -661,6 +711,7 @@ void le_ui_mouse_hover_element_get(Vector2 mouse_position) {
       }
       if (ielement == 0) break;
     }
+    if (icontext == 0) break;
   }
 }
 

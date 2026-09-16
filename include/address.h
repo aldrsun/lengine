@@ -8,7 +8,10 @@
 typedef size_t le_scene_addr;
 
 // { RESOURCE
+typedef size_t le_resource_system_addr;
+
 typedef size_t le_texture_label;
+typedef size_t le_font_label;
 typedef size_t le_model_label;
 
 typedef size_t le_resource_system_addr;

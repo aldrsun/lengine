@@ -30,6 +30,8 @@ typedef enum {
 
   LE_EVENT_KEYBOARD,
 
+  LE_EVENT_WINDOW_RESIZE,
+
   LE_EVENT_CORE_SIZE
 } le_event_type;
 

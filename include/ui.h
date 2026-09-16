@@ -62,6 +62,9 @@ typedef struct {
   int flag_deleted;
   int flag_handle_events;
   int flag_animations_when_deactive;
+  Camera2D *camera_2d;
+  Vector2 (*render_to_physics_transformation)(Vector2 in);
+  Vector2 (*physics_to_render_transformation)(Vector2 in);
   le_entity_context_addr entity_context;
   le_ui_element *elements;
 } le_ui_context;
@@ -109,8 +112,11 @@ void le_ui_context_reset(le_ui_context *context);
 void le_ui_context_zero_init(le_ui_context *context);
 
 le_ui_element_addr le_ui_element_create(le_ui_context_addr ui_context_addr);
+void le_ui_element_disable(le_ui_element_addr element_addr);
+void le_ui_element_enable(le_ui_element_addr element_addr);
 le_ui_element *le_ui_element_get(le_ui_element_addr element_addr);
 le_entity_addr le_ui_element_get_entity_addr(le_ui_element_addr element_addr);
+le_renderable *le_ui_element_get_renderable_ptr(le_ui_element_addr element_addr);
 void le_ui_element_set_position(le_ui_element_addr element_addr, Vector2 position);
 void le_ui_element_move(le_ui_element_addr element_addr, Vector2 displacement);
 le_animation_addr le_ui_element_animate(le_ui_element_addr element_addr, le_animation_ui_move_create_data *animation_data);
@@ -125,6 +131,7 @@ le_ui_element_addr le_ui_button_create(le_ui_context_addr context_addr,
                                        le_ui_button_create_data *button_create_data);
 void le_ui_button_set_position(le_ui_element_addr button_addr, Vector2 position);
 void le_ui_button_move(le_ui_element_addr button_addr, Vector2 displacement);
+void le_ui_button_set_size(le_ui_element_addr button_addr, Vector2 size);
 
 // EVENTS
 typedef struct {

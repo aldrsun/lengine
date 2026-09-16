@@ -294,3 +294,9 @@ void le_physics_object_move(le_physics_object_addr object_addr, Vector3 displace
   physics_object->bounding_box.position.x += displacement.x;
   physics_object->bounding_box.position.y += displacement.y;
 }
+
+void le_physics_object_set_size(le_physics_object_addr object_addr, Vector3 size) {
+  le_physics_object *physics_object = le_physics_object_get(object_addr);
+  physics_object->bounding_box.size.x = size.x;
+  physics_object->bounding_box.size.y = size.y;
+}
