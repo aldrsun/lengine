@@ -17,8 +17,13 @@ typedef struct {
   le_data callback_drag_data;
   void (*callback_hover)(le_data *callback_hover_data);
   void (*callback_press)(le_data *callback_press_data);
-  void (*callback_drag)(le_data *callback_drag_data);
+  void (*callback_drag)(le_data *callback_drag_data, le_data *mouse_drag_data);
 } le_ui_button;
+
+typedef struct {
+  le_ui_element_addr buttons[2];
+  uint8_t active_button;
+} le_ui_button_double_state;
 
 typedef struct {
   int is_draggable;
@@ -35,12 +40,13 @@ typedef struct {
   le_data *callback_drag_data;
   void (*callback_hover)(le_data *hover_data);
   void (*callback_press)(le_data *press_data);
-  void (*callback_drag)(le_data *drag_data);
+  void (*callback_drag)(le_data *drag_data, le_data *mouse_drag_data);
 } le_ui_button_create_data;
 
 typedef enum {
   LE_UI_UNDEFINED = 0,
   LE_UI_BUTTON,
+  LE_UI_BUTTON_DOUBLE_STATE,
 } le_ui_element_type;
 
 typedef struct {
@@ -52,6 +58,7 @@ typedef struct {
   size_t animation_count;
   union {
     le_ui_button button;
+    le_ui_button_double_state button_double_state;
   };
   le_animation_addr animations[LE_UI_ELEMENT_MAX_ANIMATION_COUNT];
 } le_ui_element;
@@ -132,6 +139,11 @@ le_ui_element_addr le_ui_button_create(le_ui_context_addr context_addr,
 void le_ui_button_set_position(le_ui_element_addr button_addr, Vector2 position);
 void le_ui_button_move(le_ui_element_addr button_addr, Vector2 displacement);
 void le_ui_button_set_size(le_ui_element_addr button_addr, Vector2 size);
+
+le_ui_element_addr le_ui_button_double_state_create(le_ui_context_addr context_addr,
+                                                    le_ui_button_create_data *button1_create_data,
+                                                    le_ui_button_create_data *button2_create_data);
+void le_ui_button_double_state_change_state(le_ui_element_addr ui_element_addr, int state);
 
 // EVENTS
 typedef struct {
