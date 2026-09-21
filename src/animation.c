@@ -105,6 +105,7 @@ void le_animation_system_update_animations(le_animation_system_addr system_addr,
     case LE_ANIMATION_UI:
       le_animation_update_ui_move(animation, dt);
       break;
+      /*
     case LE_ANIMATION_MESH_MOVE:
       le_animation_update_mesh_move(animation, dt);
       break;
@@ -114,6 +115,7 @@ void le_animation_system_update_animations(le_animation_system_addr system_addr,
     case LE_ANIMATION_MESH_SCALE:
       le_animation_update_mesh_scale(animation, dt);
       break;
+      */
     case LE_ANIMATION_UNDEFINED:
     default:
       le_error_critical("animation type not specified");
@@ -152,7 +154,7 @@ void le_animation_update_ui_move(le_animation *animation, float dt) {
 
   le_ui_element_move(animation->ui_move.element_addr, delta_move);
 }
-
+/*
 void le_animation_update_mesh_move(le_animation *animation, float dt) {
   Vector3 delta_move = (Vector3) { 0, 0, 0 };
   if (animation->delay > 0) {
@@ -236,7 +238,7 @@ void le_animation_update_mesh_rotate(le_animation *animation, float dt) {
 void le_animation_update_mesh_scale(le_animation *animation, float dt) {
 
 }
-
+*/
 le_animation *le_animation_get(le_animation_addr animation_addr) {
   return &le_animation_manager.systems[animation_addr.system_index]
     .animations[animation_addr.animation_index];
@@ -339,7 +341,7 @@ le_animation_addr le_animation_create_ui_move(le_animation_system_addr system_ad
   addr.animation_index = addr.animation_index;
   return addr;
 }
-
+/*
 le_animation_addr le_animation_create_mesh_move(le_animation_system_addr system_addr,
                                                 le_animation_mesh_move_create_data *animation_data) {
   if (animation_data->duration == 0.0f) {
@@ -430,7 +432,7 @@ le_animation_addr le_animation_create_mesh_rotate(le_animation_system_addr syste
   };
   return addr;
 }
-
+*/
 void le_animation_ui_on_finish(le_ui_element_addr element_addr, le_animation_addr animation_addr) {
 #ifdef LE_DEBUG
   LE_BOUNDS_CHECK(le_ui_manager.count < element_addr.system_index,

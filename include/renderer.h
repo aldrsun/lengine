@@ -2,7 +2,7 @@
 #define LE_RENDERER_H
 
 #include <stdlib.h>
-
+#include <stdint.h>
 #include <raylib.h>
 
 #include "animation.h"
@@ -123,17 +123,12 @@ typedef struct {
   Vector2 position;
   Vector2 size;
   le_renderable_button_render_type render_type;
+  void *render_data;
   le_renderable_button_state state;
-  union {
-    le_renderable_button_render_type_color color_data;
-    le_renderable_button_render_type_texture texture_data;
-  };
 } le_renderable_button;
 
 typedef struct {
-  int flag_deleted;
-  le_renderable_type type;
-  le_renderable_transform_addr transform_addr;
+//  le_renderable_transform_addr transform_addr;
   union {
     le_renderable_line2d line2d;
     le_renderable_rectangle_v rectangle_v;
@@ -142,38 +137,74 @@ typedef struct {
     le_renderable_text text;
     le_renderable_text_ex text_ex;
     le_renderable_button button;
-    le_renderable_mesh_node mesh_node;
+//    le_renderable_mesh_node mesh_node;
   };
+  le_renderable_type type;
+  uint8_t flag_deleted;
 } le_renderable;
 
 typedef enum {
   LE_RENDER_CONTEXT_TYPE_UNDEFINED = 0,
   LE_RENDER_CONTEXT_2D,
-  LE_RENDER_CONTEXT_3D_MESH
+  LE_RENDER_CONTEXT_ALL_LINE2D,
+  LE_RENDER_CONTEXT_ALL_RECTANGLE_V,
+//  LE_RENDER_CONTEXT_3D_MESH
 } le_render_context_type;
+
+// 12 bytes per vertex (tightly packed, fits in L1 cache)
+typedef struct __attribute__((packed)) {
+    float x, y;
+    uint8_t r, g, b, a;
+} le_vertex2d;
+
+typedef struct {
+    Shader shader;
+    int mvp_loc;
+    unsigned int vao_id;
+    unsigned int vbo_id;
+    le_vertex2d *vertices;
+    size_t capacity;
+} le_line_renderer2d;
+
+typedef struct {
+    Shader shader;
+    int mvp_loc;
+    unsigned int vao_id;
+    unsigned int vbo_id;
+    le_vertex2d *vertices;
+    size_t capacity;
+} le_rect_renderer2d;
 
 typedef struct {
   le_render_context_type type;
-  size_t count_alive;
+  //  size_t count_alive;
   size_t count;
   size_t capacity;
   int flag_deleted;
   int flag_render;
   int flag_use_camera2d;
   le_renderable *renderables;
-  Material material;
-  Mesh mesh;
-  size_t transforms_capacity;
-  size_t *transform_renderable_index;
-  Matrix *transforms;
+  union {
+    le_line_renderer2d line_renderer;
+    le_rect_renderer2d rect_renderer;
+  };
+  //  Material material;
+  //  Mesh mesh;
+  /*
+    size_t transforms_capacity;
+    size_t *transform_renderable_index;
+    Matrix *transforms;
+  */
 } le_render_context;
+
+void le_render_context_init_batches(le_render_context_addr context_addr);
 
 typedef struct {
   size_t count;
   size_t capacity;
   int flag_deleted;
   le_render_context *render_context;
-  Camera3D camera3d;
+//  Camera3D camera3d;
   Camera2D camera2d;
 } le_render_system;
 
@@ -241,10 +272,12 @@ void le_renderable_button_move(le_renderable_button *button, Vector2 displacemen
 void le_renderable_button_set_size(le_renderable_button *button, Vector2 size);
 void le_renderable_button_change_state(le_renderable_addr renderable_addr, le_renderable_button_state button_state);
 
+/*
 void le_renderable_mesh_tree_set_position(le_renderable_addr mesh_node_addr, Vector3 position, le_animation *owner_animation);
 void le_renderable_mesh_tree_move(le_renderable_addr mesh_node_addr, Vector3 move, le_animation *owner_animation);
 void le_renderable_mesh_tree_rotate(le_renderable_addr mesh_node_addr, Vector2 rotation, le_animation *owner_animation);
 void le_renderable_mesh_tree_scale(le_renderable_addr mesh_node_addr, Vector3 pivot, float scale);
+*/
 
 void le_render_system_render(le_render_system_addr system_addr);
 void le_render_context_render(le_render_context *context);
@@ -258,7 +291,9 @@ void le_render_text_ex(le_renderable_text_ex *text_ex);
 void le_render_button_color(le_renderable_button *button);
 void le_render_button_texture(le_renderable_button *button);
 
+/*
 void le_render_mesh_context(le_render_context *context);
 le_renderable_mesh_next_nodes le_render_mesh_node(void *mesh_node); // returns next node
+*/
 
 #endif // RENDERER_H

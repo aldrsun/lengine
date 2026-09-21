@@ -1,8 +1,10 @@
 #ifndef EVENT_H
 #define EVENT_H
 
-#include <raylib.h>
 #include <stdio.h>
+#include <stdint.h>
+
+#include <raylib.h>
 
 #include "address.h"
 #include "custom_data.h"

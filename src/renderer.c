@@ -3,6 +3,7 @@
 #include "lengine.h"
 #include "lerror.h"
 
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -10,16 +11,304 @@
 #include <raymath.h>
 #include <rlgl.h>
 
-static Matrix RotateYaw(Matrix m, float yaw) {
-  float c = cos(yaw), s = sin(yaw);
-  Matrix ry = {c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, 0, 0, 0, 1};
-  return MatrixMultiply(m, ry);
+// Custom 2D passthrough shader: ignores depth/normals/textures completely
+static const char *line2d_vs =
+    "#version 330\n"
+    "layout(location = 0) in vec2 vertexPosition;\n"
+    "layout(location = 1) in vec4 vertexColor;\n"
+    "out vec4 fragColor;\n"
+    "uniform mat4 mvp;\n"
+    "void main() {\n"
+    "    fragColor = vertexColor;\n"
+    "    gl_Position = mvp * vec4(vertexPosition, 0.0, 1.0);\n"
+    "}\n";
+
+static const char *line2d_fs = "#version 330\n"
+                               "in vec4 fragColor;\n"
+                               "out vec4 finalColor;\n"
+                               "void main() {\n"
+                               "    finalColor = fragColor;\n"
+                               "}\n";
+
+static void le_line_renderer_ensure_capacity(le_line_renderer2d *r,
+                                             size_t needed_lines) {
+  if (needed_lines <= r->capacity)
+    return;
+
+  size_t new_capacity = (r->capacity == 0) ? 1024 : r->capacity * 2;
+  while (new_capacity < needed_lines) {
+    new_capacity *= 2;
+  }
+
+  // 1. Reallocate CPU memory
+  r->vertices = (le_vertex2d *)realloc(r->vertices,
+                                       new_capacity * 6 * sizeof(le_vertex2d));
+
+  // 2. Free old GPU buffers
+  if (r->vao_id != 0)
+    rlUnloadVertexArray(r->vao_id);
+  if (r->vbo_id != 0)
+    rlUnloadVertexBuffer(r->vbo_id);
+
+  // 3. Allocate new larger GPU buffer & VAO
+  r->vao_id = rlLoadVertexArray();
+  rlEnableVertexArray(r->vao_id);
+
+  r->vbo_id = rlLoadVertexBuffer(
+      NULL, (int)(new_capacity * 6 * sizeof(le_vertex2d)), true);
+
+  // Attribute 0: vec2 vertexPosition (offset 0)
+  rlSetVertexAttribute(0, 2, RL_FLOAT, false, sizeof(le_vertex2d), 0);
+  rlEnableVertexAttribute(0);
+
+  // Attribute 1: vec4 vertexColor (offset 8)
+  rlSetVertexAttribute(1, 4, RL_UNSIGNED_BYTE, true, sizeof(le_vertex2d),
+                       offsetof(le_vertex2d, r));
+  rlEnableVertexAttribute(1);
+
+  rlDisableVertexArray();
+
+  r->capacity = new_capacity;
 }
 
-static Matrix RotatePitch(Matrix m, float pitch) {
-  float c = cos(pitch), s = sin(pitch);
-  Matrix rx = {1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0, 0, 0, 0, 1};
-  return MatrixMultiply(m, rx);
+le_line_renderer2d le_line_renderer_init(size_t initial_capacity) {
+  le_line_renderer2d r = {0};
+  r.capacity = 0;
+  r.vertices = NULL;
+  r.vao_id = 0;
+  r.vbo_id = 0;
+
+  r.shader = LoadShaderFromMemory(line2d_vs, line2d_fs);
+  r.mvp_loc = GetShaderLocation(r.shader, "mvp");
+
+  le_line_renderer_ensure_capacity(&r, initial_capacity > 0 ? initial_capacity
+                                                            : 1024);
+
+  return r;
+}
+
+void le_line_renderer_draw(le_line_renderer2d *r,
+                           const le_renderable *renderables, size_t count) {
+  if (count == 0)
+    return;
+
+  // Expand buffer dynamically to fit all lines
+  le_line_renderer_ensure_capacity(r, count);
+
+  size_t active_lines = 0;
+  le_vertex2d *v = r->vertices;
+
+  for (size_t i = 0; i < count; i++) {
+    if (renderables[i].flag_deleted)
+      continue;
+
+    const le_renderable_line2d *l = &renderables[i].line2d;
+    if (l->thickness <= 0.0f)
+      continue;
+
+    float dx = l->end.x - l->start.x;
+    float dy = l->end.y - l->start.y;
+    float len_sqr = dx * dx + dy * dy;
+    if (len_sqr <= 0.00001f)
+      continue;
+
+    float inv_len = 1.0f / sqrtf(len_sqr);
+    float half_th = l->thickness * 0.5f;
+    float nx = -dy * inv_len * half_th;
+    float ny = dx * inv_len * half_th;
+
+    float x1 = l->start.x - nx, y1 = l->start.y - ny;
+    float x2 = l->start.x + nx, y2 = l->start.y + ny;
+    float x3 = l->end.x + nx, y3 = l->end.y + ny;
+    float x4 = l->end.x - nx, y4 = l->end.y - ny;
+
+    Color c = l->color;
+    size_t vi = active_lines * 6;
+
+    v[vi + 0] = (le_vertex2d){x1, y1, c.r, c.g, c.b, c.a};
+    v[vi + 1] = (le_vertex2d){x2, y2, c.r, c.g, c.b, c.a};
+    v[vi + 2] = (le_vertex2d){x3, y3, c.r, c.g, c.b, c.a};
+
+    v[vi + 3] = (le_vertex2d){x1, y1, c.r, c.g, c.b, c.a};
+    v[vi + 4] = (le_vertex2d){x3, y3, c.r, c.g, c.b, c.a};
+    v[vi + 5] = (le_vertex2d){x4, y4, c.r, c.g, c.b, c.a};
+
+    active_lines++;
+  }
+
+  if (active_lines == 0)
+    return;
+
+  int active_vertices = (int)(active_lines * 6);
+
+  rlDrawRenderBatchActive();
+  rlUpdateVertexBuffer(r->vbo_id, r->vertices,
+                       active_vertices * sizeof(le_vertex2d), 0);
+
+  Matrix matMVP =
+      MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection());
+
+  rlEnableShader(r->shader.id);
+  SetShaderValueMatrix(r->shader, r->mvp_loc, matMVP);
+
+  rlEnableVertexArray(r->vao_id);
+  rlDrawVertexArray(0, active_vertices);
+  rlDisableVertexArray();
+
+  rlDisableShader();
+}
+
+// 2D passthrough shader: bypasses 3D depth, normals, and textures completely
+static const char *rect2d_vs =
+    "#version 330\n"
+    "layout(location = 0) in vec2 vertexPosition;\n"
+    "layout(location = 1) in vec4 vertexColor;\n"
+    "out vec4 fragColor;\n"
+    "uniform mat4 mvp;\n"
+    "void main() {\n"
+    "    fragColor = vertexColor;\n"
+    "    gl_Position = mvp * vec4(vertexPosition, 0.0, 1.0);\n"
+    "}\n";
+
+static const char *rect2d_fs = "#version 330\n"
+                               "in vec4 fragColor;\n"
+                               "out vec4 finalColor;\n"
+                               "void main() {\n"
+                               "    finalColor = fragColor;\n"
+                               "}\n";
+
+static void le_rect_renderer_ensure_capacity(le_rect_renderer2d *r,
+                                             size_t needed_rects) {
+  if (needed_rects <= r->capacity)
+    return;
+
+  size_t new_capacity = (r->capacity == 0) ? 1024 : r->capacity * 2;
+  while (new_capacity < needed_rects) {
+    new_capacity *= 2;
+  }
+
+  // 1. Reallocate CPU buffer
+  r->vertices = (le_vertex2d *)realloc(r->vertices,
+                                       new_capacity * 6 * sizeof(le_vertex2d));
+
+  // 2. Free old GPU buffers
+  if (r->vao_id != 0)
+    rlUnloadVertexArray(r->vao_id);
+  if (r->vbo_id != 0)
+    rlUnloadVertexBuffer(r->vbo_id);
+
+  // 3. Re-create new larger GPU buffer & VAO
+  r->vao_id = rlLoadVertexArray();
+  rlEnableVertexArray(r->vao_id);
+
+  r->vbo_id = rlLoadVertexBuffer(
+      NULL, (int)(new_capacity * 6 * sizeof(le_vertex2d)), true);
+
+  // Attribute 0: vec2 vertexPosition (offset 0)
+  rlSetVertexAttribute(0, 2, RL_FLOAT, false, sizeof(le_vertex2d), 0);
+  rlEnableVertexAttribute(0);
+
+  // Attribute 1: vec4 vertexColor (offset 8) - passed as int, not pointer
+  rlSetVertexAttribute(1, 4, RL_UNSIGNED_BYTE, true, sizeof(le_vertex2d),
+                       (int)offsetof(le_vertex2d, r));
+  rlEnableVertexAttribute(1);
+
+  rlDisableVertexArray();
+
+  r->capacity = new_capacity;
+}
+
+le_rect_renderer2d le_rect_renderer_init(size_t max_rects) {
+  le_rect_renderer2d r = {0};
+  r.capacity = 0;
+  r.vertices = NULL;
+  r.vao_id = 0;
+  r.vbo_id = 0;
+
+  r.shader = LoadShaderFromMemory(rect2d_vs, rect2d_fs);
+  r.mvp_loc = GetShaderLocation(r.shader, "mvp");
+
+  le_rect_renderer_ensure_capacity(&r, max_rects > 0 ? max_rects : 1024);
+
+  return r;
+}
+
+void le_rect_renderer_draw(le_rect_renderer2d *r,
+                           const le_renderable *renderables, size_t count) {
+  if (count == 0)
+    return;
+
+  // Expand buffer dynamically if rectangle count exceeds capacity
+  le_rect_renderer_ensure_capacity(r, count);
+
+  size_t active_rects = 0;
+  le_vertex2d *v = r->vertices;
+
+  for (size_t i = 0; i < count; i++) {
+    if (renderables[i].flag_deleted)
+      continue;
+
+    const le_renderable_rectangle_v *rect = &renderables[i].rectangle_v;
+    if (rect->size.x <= 0.0f || rect->size.y <= 0.0f)
+      continue;
+
+    float x0 = rect->position.x;
+    float y0 = rect->position.y;
+    float x1 = x0 + rect->size.x;
+    float y1 = y0 + rect->size.y;
+
+    Color c = rect->color_bg;
+    size_t vi = active_rects * 6;
+
+    // Quad Triangle 1: Top-Left, Bottom-Left, Top-Right
+    v[vi + 0] = (le_vertex2d){x0, y0, c.r, c.g, c.b, c.a};
+    v[vi + 1] = (le_vertex2d){x0, y1, c.r, c.g, c.b, c.a};
+    v[vi + 2] = (le_vertex2d){x1, y0, c.r, c.g, c.b, c.a};
+
+    // Quad Triangle 2: Top-Right, Bottom-Left, Bottom-Right
+    v[vi + 3] = (le_vertex2d){x1, y0, c.r, c.g, c.b, c.a};
+    v[vi + 4] = (le_vertex2d){x0, y1, c.r, c.g, c.b, c.a};
+    v[vi + 5] = (le_vertex2d){x1, y1, c.r, c.g, c.b, c.a};
+
+    active_rects++;
+  }
+
+  if (active_rects == 0)
+    return;
+
+  int active_vertices = (int)(active_rects * 6);
+
+  // 1. Flush any pending standard Raylib draw batches
+  rlDrawRenderBatchActive();
+
+  // 2. Stream vertices to GPU in a single sub-buffer transfer
+  rlUpdateVertexBuffer(r->vbo_id, r->vertices,
+                       active_vertices * sizeof(le_vertex2d), 0);
+
+  // 3. Extract active 2D Camera Modelview-Projection matrix
+  Matrix matModelView = rlGetMatrixModelview();
+  Matrix matProjection = rlGetMatrixProjection();
+  Matrix matMVP = MatrixMultiply(matModelView, matProjection);
+
+  // 4. Bind shader and draw entire batch in 1 GPU command
+  rlEnableShader(r->shader.id);
+  SetShaderValueMatrix(r->shader, r->mvp_loc, matMVP);
+
+  rlEnableVertexArray(r->vao_id);
+  rlDrawVertexArray(0, active_vertices);
+  rlDisableVertexArray();
+
+  rlDisableShader();
+}
+
+void le_rect_renderer_free(le_rect_renderer2d *r) {
+  UnloadShader(r->shader);
+  if (r->vao_id != 0)
+    rlUnloadVertexArray(r->vao_id);
+  if (r->vbo_id != 0)
+    rlUnloadVertexBuffer(r->vbo_id);
+  if (r->vertices != NULL)
+    free(r->vertices);
 }
 
 // CONTAINER FUNCTIONS
@@ -145,12 +434,12 @@ le_render_system_addr le_render_system_create() {
 
   le_render_system *system = &le_render_manager.systems[new_system_index];
   le_render_system_zero_init(system);
-  system->camera3d = (Camera3D){.fovy = 60,
-                                .position = (Vector3){-1, 1, -1},
-                                .projection = CAMERA_PERSPECTIVE,
-                                .target = (Vector3){0, 0, 0},
-                                .up = (Vector3){0, 1, 0}};
-
+  /*  system->camera3d = (Camera3D){.fovy = 60,
+                                  .position = (Vector3){-1, 1, -1},
+                                  .projection = CAMERA_PERSPECTIVE,
+                                  .target = (Vector3){0, 0, 0},
+                                  .up = (Vector3){0, 1, 0}};
+  */
   return new_system_index;
 }
 
@@ -244,7 +533,6 @@ le_render_context_create(le_render_system_addr system_addr,
   le_render_context_zero_init(new_context);
 
   new_context->type = type;
-
   return addr;
 }
 
@@ -260,6 +548,22 @@ le_render_context *le_render_context_get(le_render_context_addr context_addr) {
               .render_context[context_addr.context_index];
 }
 
+void le_render_context_init_batches(le_render_context_addr context_addr) {
+  le_render_context *context = le_render_context_get(context_addr);
+  switch (context->type) {
+  case LE_RENDER_CONTEXT_ALL_LINE2D:
+    context->line_renderer = le_line_renderer_init(0);
+    TraceLog(LOG_DEBUG, "line batch initialized, context_index = %zu",
+             context_addr.context_index);
+    break;
+  case LE_RENDER_CONTEXT_ALL_RECTANGLE_V:
+    context->rect_renderer = le_rect_renderer_init(0);
+    TraceLog(LOG_DEBUG, "rect batch initialized, context_index = %zu",
+             context_addr.context_index);
+  default:
+    break;
+  }
+}
 void le_render_context_make_active(le_render_context_addr context_addr) {
   le_render_context *context = le_render_context_get(context_addr);
   if (context->flag_deleted) {
@@ -321,38 +625,40 @@ void le_render_context_reset(le_render_context *context) {
     le_error_not_found("render context");
     return;
   }
+  /*
+    if (context->transform_renderable_index) {
+      free(context->transform_renderable_index);
+      context->transform_renderable_index = NULL;
+    }
 
-  if (context->transform_renderable_index) {
-    free(context->transform_renderable_index);
-    context->transform_renderable_index = NULL;
-  }
-
-  if (context->transforms) {
-    free(context->transforms);
-    context->transforms = NULL;
-  }
-  context->transforms_capacity = 0;
-
+    if (context->transforms) {
+      free(context->transforms);
+      context->transforms = NULL;
+    }
+    context->transforms_capacity = 0;
+  */
   if (context->renderables) {
     free(context->renderables);
     context->renderables = NULL;
   }
   context->capacity = 0;
   context->count = 0;
-  context->count_alive = 0;
+  //  context->count_alive = 0;
 }
 
 void le_render_context_zero_init(le_render_context *context) {
-  *context = (le_render_context){.count = 0,
-                                 .count_alive = 0,
-                                 .capacity = 0,
-                                 .flag_deleted = 0,
-                                 .flag_render = 0,
-                                 .flag_use_camera2d = 0,
-                                 .renderables = NULL,
-                                 .transforms_capacity = 0,
-                                 .transform_renderable_index = NULL,
-                                 .transforms = NULL};
+  *context = (le_render_context){
+      .count = 0,
+      //                                 .count_alive = 0,
+      .capacity = 0,
+      .flag_deleted = 0,
+      .flag_render = 0,
+      .flag_use_camera2d = 0,
+      .renderables = NULL,
+      //                                 .transforms_capacity = 0,
+      //                                 .transform_renderable_index = NULL,
+      //                                 .transforms = NULL
+  };
 }
 
 void le_renderable_reserve(le_render_context_addr context_addr, size_t count) {
@@ -441,7 +747,8 @@ le_renderable_addr le_renderable_create(le_render_context_addr context_addr) {
       &context->renderables[renderable_addr.renderable_index];
   le_renderable_zero_init(renderable);
 
-  if (context->transforms_capacity <= context->count_alive) {
+  /*
+    if (context->transforms_capacity <= context->count_alive) {
     if (context->transforms_capacity == 0) {
       context->transforms = (Matrix *)le_malloc(sizeof(Matrix) * 1);
       context->transform_renderable_index =
@@ -465,6 +772,7 @@ le_renderable_addr le_renderable_create(le_render_context_addr context_addr) {
       renderable_addr.renderable_index;
   context->transforms[context->count_alive] = MatrixIdentity();
   context->count_alive++;
+  */
   return renderable_addr;
 }
 
@@ -533,31 +841,32 @@ le_renderable_create_bulk(le_render_context_addr context_addr, size_t count) {
     le_renderable *renderable =
         &context->renderables[renderable_addr.renderable_index];
     le_renderable_zero_init(renderable);
-
-    if (context->transforms_capacity <= context->count_alive) {
-      if (context->transforms_capacity == 0) {
-        context->transforms = (Matrix *)le_malloc(sizeof(Matrix) * 1);
-        context->transform_renderable_index =
-            (size_t *)le_malloc(sizeof(size_t) * 1);
-        context->transforms_capacity = 1;
-      } else {
-        size_t new_transform_capacity = context->transforms_capacity * 2;
-        context->transforms = (Matrix *)le_realloc(
-            context->transforms, sizeof(Matrix) * new_transform_capacity);
-        context->transform_renderable_index =
-            (size_t *)le_realloc(context->transform_renderable_index,
-                                 sizeof(size_t) * new_transform_capacity);
-        context->transforms_capacity = new_transform_capacity;
-      }
-    }
-    renderable->transform_addr = (le_renderable_transform_addr){
-        .context_addr = context_addr,
-        .transform_index = context->count_alive,
-    };
-    context->transform_renderable_index[context->count_alive] =
-        renderable_addr.renderable_index;
-    context->transforms[context->count_alive] = MatrixIdentity();
-    context->count_alive++;
+    /*
+        if (context->transforms_capacity <= context->count_alive) {
+          if (context->transforms_capacity == 0) {
+            context->transforms = (Matrix *)le_malloc(sizeof(Matrix) * 1);
+            context->transform_renderable_index =
+                (size_t *)le_malloc(sizeof(size_t) * 1);
+            context->transforms_capacity = 1;
+          } else {
+            size_t new_transform_capacity = context->transforms_capacity * 2;
+            context->transforms = (Matrix *)le_realloc(
+                context->transforms, sizeof(Matrix) * new_transform_capacity);
+            context->transform_renderable_index =
+                (size_t *)le_realloc(context->transform_renderable_index,
+                                     sizeof(size_t) * new_transform_capacity);
+            context->transforms_capacity = new_transform_capacity;
+          }
+        }
+        renderable->transform_addr = (le_renderable_transform_addr){
+            .context_addr = context_addr,
+            .transform_index = context->count_alive,
+        };
+        context->transform_renderable_index[context->count_alive] =
+            renderable_addr.renderable_index;
+        context->transforms[context->count_alive] = MatrixIdentity();
+        context->count_alive++;
+        */
     renderable_addrs[i] = renderable_addr;
     previous_renderable_index = renderable_addr.renderable_index;
   }
@@ -589,25 +898,25 @@ void le_renderable_remove(le_renderable_addr renderable_addr) {
     break;
   case LE_RENDERABLE_UNDEFINED:
   case LE_RENDERABLE_RECTANGLE_V:
-  case LE_RENDERABLE_MESH_NODE:
+    //  case LE_RENDERABLE_MESH_NODE:
   case LE_RENDERABLE_LINE2D:
     break;
   }
-
-  le_render_context *context =
-      le_render_context_get(renderable->transform_addr.context_addr);
-  context->transforms[renderable->transform_addr.transform_index] =
-      context->transforms[context->count_alive - 1];
-  le_renderable *renderable_transform_move =
-      le_renderable_get((le_renderable_addr){
-          .system_index = renderable_addr.system_index,
-          .context_index = renderable_addr.context_index,
-          .renderable_index =
-              context->transform_renderable_index[context->count_alive - 1]});
-  renderable_transform_move->transform_addr.transform_index =
-      renderable->transform_addr.transform_index;
-  context->count_alive--;
-
+  /*
+    le_render_context *context =
+        le_render_context_get(renderable->transform_addr.context_addr);
+    context->transforms[renderable->transform_addr.transform_index] =
+        context->transforms[context->count_alive - 1];
+    le_renderable *renderable_transform_move =
+        le_renderable_get((le_renderable_addr){
+            .system_index = renderable_addr.system_index,
+            .context_index = renderable_addr.context_index,
+            .renderable_index =
+                context->transform_renderable_index[context->count_alive - 1]});
+    renderable_transform_move->transform_addr.transform_index =
+        renderable->transform_addr.transform_index;
+    context->count_alive--;
+  */
   renderable->flag_deleted = 1;
 }
 
@@ -694,7 +1003,7 @@ void le_renderable_ui_move(le_renderable_addr renderable_addr,
   }
 }
 void le_renderable_ui_set_size(le_renderable_addr renderable_addr,
-                           Vector2 size) {
+                               Vector2 size) {
   le_renderable *renderable = le_renderable_get(renderable_addr);
   switch (renderable->type) {
   case LE_RENDERABLE_UNDEFINED:
@@ -727,8 +1036,11 @@ void le_renderable_rectangle_v_move(le_renderable_rectangle_v *rectangle_v,
   rectangle_v->position.y += displacement.y;
 }
 
-void le_renderable_rectangle_v_set_size(__attribute__((unused)) le_renderable_rectangle_v *rectangle_v, __attribute__((unused)) Vector2 size) {
-  le_error_critical("le_renderable_rectangle_v_set_size did not implemented yet");
+void le_renderable_rectangle_v_set_size(__attribute__((unused))
+                                        le_renderable_rectangle_v *rectangle_v,
+                                        __attribute__((unused)) Vector2 size) {
+  le_error_critical(
+      "le_renderable_rectangle_v_set_size did not implemented yet");
 }
 
 void le_renderable_text_set_position(le_renderable_text *text,
@@ -741,32 +1053,35 @@ void le_renderable_text_move(le_renderable_text *text, Vector2 displacement) {
   text->position.y += displacement.y;
 }
 
-void le_renderable_text_set_size(__attribute__((unused)) le_renderable_text *text, __attribute__((unused)) Vector2 size) {
+void le_renderable_text_set_size(__attribute__((unused))
+                                 le_renderable_text *text,
+                                 __attribute__((unused)) Vector2 size) {
   le_error_critical("le_renderable_text_set_size did not implemented yet");
 }
 
-
 void le_renderable_button_initialize(le_renderable_button *button) {
   if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR) {
-    button->color_data.color_current = button->color_data.color_default;
+    le_renderable_button_render_type_color *color_data =
+        (le_renderable_button_render_type_color *)button->render_data;
+    color_data->color_current = color_data->color_default;
     button->state = LE_RENDERABLE_BUTTON_STATE_DEFAULT;
 
-    Vector2 text_size = MeasureTextEx(GetFontDefault(), button->color_data.text,
-                                      button->color_data.font_size,
-                                      button->color_data.font_spacing);
-    button->color_data.text_relative_position.x =
-        (button->size.x - text_size.x) / 2;
-    button->color_data.text_relative_position.y =
-        (button->size.y - text_size.y) / 2;
+    Vector2 text_size =
+        MeasureTextEx(GetFontDefault(), color_data->text, color_data->font_size,
+                      color_data->font_spacing);
+    color_data->text_relative_position.x = (button->size.x - text_size.x) / 2;
+    color_data->text_relative_position.y = (button->size.y - text_size.y) / 2;
   } else if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE) {
-    button->texture_data.tint = WHITE;
+    ((le_renderable_button_render_type_texture *)button->render_data)->tint =
+        WHITE;
   }
 }
 
 void le_renderable_button_reset(le_renderable_button *button) {
   if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR) {
-    if (button->color_data.text) {
-      free(button->color_data.text);
+    if (((le_renderable_button_render_type_color *)button->render_data)->text) {
+      free(((le_renderable_button_render_type_color *)button->render_data)
+               ->text);
     }
   }
 }
@@ -786,6 +1101,7 @@ void le_renderable_button_set_size(le_renderable_button *button, Vector2 size) {
   button->size = size;
 }
 
+/*
 void le_renderable_mesh_tree_set_position(le_renderable_addr mesh_node_addr,
                                           Vector3 position,
                                           le_animation *owner_animation) {
@@ -875,7 +1191,7 @@ void le_renderable_mesh_tree_move(le_renderable_addr mesh_node_addr,
     le_renderable_mesh_tree_move(node->next_nodes.next_mesh[i], move, NULL);
   }
 }
-
+*/
 /*
 void le_renderable_mesh_tree_move(le_renderable_addr mesh_node_addr, Vector3
 move, le_animation *owner_animation) { le_renderable *renderable =
@@ -904,6 +1220,7 @@ Vector3Transform(animation->mesh_move.final_position, translate_matrix);
   }
 }
 */
+/*
 void le_renderable_mesh_tree_rotate(le_renderable_addr mesh_node_addr,
                                     Vector2 rotation,
                                     le_animation *owner_animation) {
@@ -966,7 +1283,7 @@ void le_renderable_mesh_tree_scale(le_renderable_addr mesh_node_addr,
     le_renderable_mesh_tree_scale(node->next_nodes.next_mesh[i], pivot, scale);
   }
 }
-
+*/
 void le_renderable_button_change_state(
     le_renderable_addr renderable_addr,
     le_renderable_button_state button_state) {
@@ -976,27 +1293,31 @@ void le_renderable_button_change_state(
     return;
   button->state = button_state;
   if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR) {
+    le_renderable_button_render_type_color *color_data =
+        (le_renderable_button_render_type_color *)button->render_data;
     switch (button_state) {
     case LE_RENDERABLE_BUTTON_STATE_DEFAULT:
-      button->color_data.color_current = button->color_data.color_default;
+      color_data->color_current = color_data->color_default;
       break;
     case LE_RENDERABLE_BUTTON_STATE_HOVERED:
-      button->color_data.color_current = button->color_data.color_hover;
+      color_data->color_current = color_data->color_hover;
       break;
     case LE_RENDERABLE_BUTTON_STATE_PRESSED:
-      button->color_data.color_current = button->color_data.color_press;
+      color_data->color_current = color_data->color_press;
       break;
     };
   } else if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE) {
+    le_renderable_button_render_type_texture *texture_data =
+        (le_renderable_button_render_type_texture *)button->render_data;
     switch (button_state) {
     case LE_RENDERABLE_BUTTON_STATE_DEFAULT:
-      button->texture_data.tint = WHITE;
+      texture_data->tint = WHITE;
       break;
     case LE_RENDERABLE_BUTTON_STATE_HOVERED:
-      button->texture_data.tint = (Color){210, 210, 210, 255};
+      texture_data->tint = (Color){210, 210, 210, 255};
       break;
     case LE_RENDERABLE_BUTTON_STATE_PRESSED:
-      button->texture_data.tint = (Color){150, 150, 150, 255};
+      texture_data->tint = (Color){150, 150, 150, 255};
       break;
     };
   }
@@ -1009,7 +1330,8 @@ void le_render_system_render(le_render_system_addr system_addr) {
 #endif // LE_DEBUG
 
   le_render_system *system = &le_render_manager.systems[system_addr];
-  BeginMode3D(system->camera3d);
+  /*
+    BeginMode3D(system->camera3d);
   for (size_t i = 0; i < system->count; i++) {
     le_render_context *context = &system->render_context[i];
     if (!context->flag_deleted && context->flag_render) {
@@ -1019,14 +1341,15 @@ void le_render_system_render(le_render_system_addr system_addr) {
     }
   }
   EndMode3D();
-
+*/
   rlDisableDepthTest();
   rlDisableDepthMask();
+  rlDisableBackfaceCulling();
 
   for (size_t i = 0; i < system->count; i++) {
     le_render_context *context = &system->render_context[i];
     if (!context->flag_deleted && context->flag_render) {
-      if (context->type != LE_RENDER_CONTEXT_2D)
+      if (context->type == LE_RENDER_CONTEXT_TYPE_UNDEFINED)
         continue;
       if (context->flag_use_camera2d) {
         BeginMode2D(system->camera2d);
@@ -1080,8 +1403,12 @@ void le_render_context_render(le_render_context *context) {
         break;
       }
     }
-  } else if (context->type == LE_RENDER_CONTEXT_3D_MESH) {
-    le_render_mesh_context(context);
+  } else if (context->type == LE_RENDER_CONTEXT_ALL_LINE2D) {
+    le_line_renderer_draw(&context->line_renderer, context->renderables,
+                          context->count);
+  } else if (context->type == LE_RENDER_CONTEXT_ALL_RECTANGLE_V) {
+    le_rect_renderer_draw(&context->rect_renderer, context->renderables,
+                          context->count);
   } else {
     for (size_t i = 0; i < context->count; i++) {
       if (context->renderables[i].flag_deleted)
@@ -1089,7 +1416,7 @@ void le_render_context_render(le_render_context *context) {
       le_renderable *renderable = &context->renderables[i];
       switch (renderable->type) {
       default:
-        le_error_critical("unhandled 3D renderable type");
+        le_error_critical("unhandled renderable type");
         break;
       }
     }
@@ -1143,35 +1470,39 @@ void le_render_text_ex(le_renderable_text_ex *text_ex) {
 }
 
 void le_render_button_color(le_renderable_button *button) {
-  DrawRectangleV(button->position, button->size,
-                 button->color_data.color_current);
-  if (button->color_data.border_thickness > 0.001f) {
+  le_renderable_button_render_type_color *color_data =
+      (le_renderable_button_render_type_color *)button->render_data;
+  DrawRectangleV(button->position, button->size, color_data->color_current);
+  if (color_data->border_thickness > 0.001f) {
     DrawRectangleLinesEx((Rectangle){button->position.x, button->position.y,
                                      button->size.x, button->size.y},
-                         button->color_data.border_thickness,
-                         button->color_data.color_border);
+                         color_data->border_thickness,
+                         color_data->color_border);
   }
   DrawTextEx(
-      GetFontDefault(), button->color_data.text,
-      (Vector2){
-          button->position.x + button->color_data.text_relative_position.x,
-          button->position.y + button->color_data.text_relative_position.y},
-      button->color_data.font_size, button->color_data.font_spacing,
-      button->color_data.color_foreground);
+      GetFontDefault(), color_data->text,
+      (Vector2){button->position.x + color_data->text_relative_position.x,
+                button->position.y + color_data->text_relative_position.y},
+      color_data->font_size, color_data->font_spacing,
+      color_data->color_foreground);
 }
 
 void le_render_button_texture(le_renderable_button *button) {
   Texture2D *texture =
       &le_resource_manager.systems[le_render_manager.resource_system_addr]
-           .texture_list.textures[button->texture_data.texture]
+           .texture_list
+           .textures[((le_renderable_button_render_type_texture *)
+                          button->render_data)
+                         ->texture]
            .texture;
-  DrawTexturePro(*texture,
-                 (Rectangle){0.0f, 0.0f, texture->width, texture->height},
-                 (Rectangle){button->position.x, button->position.y,
-                             button->size.x, button->size.y},
-                 (Vector2){0.0f, 0.0f}, 0.0f, button->texture_data.tint);
+  DrawTexturePro(
+      *texture, (Rectangle){0.0f, 0.0f, texture->width, texture->height},
+      (Rectangle){button->position.x, button->position.y, button->size.x,
+                  button->size.y},
+      (Vector2){0.0f, 0.0f}, 0.0f,
+      ((le_renderable_button_render_type_texture *)button->render_data)->tint);
 }
-
+/*
 void le_render_mesh_context(le_render_context *context) {
   DrawMeshInstanced(context->mesh, context->material, context->transforms,
                     context->count_alive);
@@ -1186,3 +1517,4 @@ void le_render_mesh_context(le_render_context *context) {
         0.25f, GREEN);
   }
 }
+*/

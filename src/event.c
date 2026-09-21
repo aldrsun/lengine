@@ -172,7 +172,8 @@ void le_event_system_events_handle(le_event_system_addr system_addr) {
       }
     }
     if (type < LE_EVENT_CORE_SIZE) continue;
-    free(sys->event_queue[ievent].data.custom_data);
+    if (sys->event_queue[ievent].data.custom_data.flag_free)
+      free(sys->event_queue[ievent].data.custom_data.ptr);
   }
   sys->event_queue_count = 0;
 }
@@ -185,8 +186,10 @@ void le_event_handle_all_events() {
 
 void le_event_dispatch(le_event_channel_addr channel_addr, le_data *data) {
 #ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_event_manager.count <= channel_addr.system_index, "event_system", "event_dispatch");
-  LE_BOUNDS_CHECK(LE_EVENT_MAX_EVENT_TYPES <= channel_addr.channel_index, "event_channel", "event_dispatch");
+  LE_BOUNDS_CHECK(le_event_manager.count <= channel_addr.system_index,
+                  "event_system", "event_dispatch");
+  LE_BOUNDS_CHECK(LE_EVENT_MAX_EVENT_TYPES <= channel_addr.channel_index,
+                  "event_channel", "event_dispatch");
 #endif // LE_DEBUG
   le_event_system *sys = &le_event_manager.systems[channel_addr.system_index];
   if (LE_EVENT_QUEUE_CAPACITY <= sys->event_queue_count) {
@@ -194,29 +197,35 @@ void le_event_dispatch(le_event_channel_addr channel_addr, le_data *data) {
     return;
   }
   sys->event_queue[sys->event_queue_count].type = channel_addr.channel_index;
-  sys->event_queue[sys->event_queue_count].data.custom_data = data;
-  switch (channel_addr.channel_index) {
-  case LE_EVENT_MOUSE_MOVE:
-  case LE_EVENT_MOUSE_DRAG_L:
-  case LE_EVENT_MOUSE_DRAG_R:
-  case LE_EVENT_MOUSE_WHEEL_DRAG:
-    sys->event_queue[sys->event_queue_count].data = (le_data)data->mouse_move;
-    break;
-  case LE_EVENT_MOUSE_PRESS_L:
-  case LE_EVENT_MOUSE_PRESS_R:
-  case LE_EVENT_MOUSE_DOWN_L:
-  case LE_EVENT_MOUSE_DOWN_R:
-  case LE_EVENT_MOUSE_RELEASE_L:
-  case LE_EVENT_MOUSE_RELEASE_R:
-    sys->event_queue[sys->event_queue_count].data = (le_data)data->mouse_position;
-    break;
-  case LE_EVENT_MOUSE_WHEEL_MOVE:
-    sys->event_queue[sys->event_queue_count].data = (le_data)data->mouse_wheel_move;
-    break;
-  case LE_EVENT_KEYBOARD:
-    sys->event_queue[sys->event_queue_count].data = (le_data)data->key;
-    break;
-  }
 
-  sys->event_queue_count ++;
+  if (LE_EVENT_CORE_SIZE < channel_addr.channel_index) {
+    sys->event_queue[sys->event_queue_count].data.custom_data =
+        data->custom_data;
+  } else {
+    switch (channel_addr.channel_index) {
+    case LE_EVENT_MOUSE_MOVE:
+    case LE_EVENT_MOUSE_DRAG_L:
+    case LE_EVENT_MOUSE_DRAG_R:
+    case LE_EVENT_MOUSE_WHEEL_DRAG:
+      sys->event_queue[sys->event_queue_count].data = (le_data)data->mouse_move;
+      break;
+    case LE_EVENT_MOUSE_PRESS_L:
+    case LE_EVENT_MOUSE_PRESS_R:
+    case LE_EVENT_MOUSE_DOWN_L:
+    case LE_EVENT_MOUSE_DOWN_R:
+    case LE_EVENT_MOUSE_RELEASE_L:
+    case LE_EVENT_MOUSE_RELEASE_R:
+      sys->event_queue[sys->event_queue_count].data =
+          (le_data)data->mouse_position;
+      break;
+    case LE_EVENT_MOUSE_WHEEL_MOVE:
+      sys->event_queue[sys->event_queue_count].data =
+          (le_data)data->mouse_wheel_move;
+      break;
+    case LE_EVENT_KEYBOARD:
+      sys->event_queue[sys->event_queue_count].data = (le_data)data->key;
+      break;
+    }
+  }
+  sys->event_queue_count++;
 }
