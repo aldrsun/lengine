@@ -26,6 +26,16 @@ typedef struct {
   int character;
 } le_data_key;
 
+typedef struct {
+  void *ptr;
+  size_t sizet;
+} le_data_ptr_sizet;
+
+typedef struct {
+  void *ptr;
+  int flag_free;
+} le_data_custom_data;
+
 typedef union {
   le_data_mouse_position mouse_position;
   le_data_mouse_move mouse_move;
@@ -49,7 +59,8 @@ typedef union {
   le_data_window_resize window_resize;
 
   size_t sizet;
-  void *custom_data;
+  le_data_ptr_sizet ptr_sizet;
+  le_data_custom_data custom_data;
 } le_data;
 
 #endif // LE_CUSTOM_DATA_H
