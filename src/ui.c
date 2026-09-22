@@ -468,20 +468,24 @@ le_ui_button_create(le_ui_context_addr context_addr,
   ui_element->flag_handle_events = 1;
   ui_element->type = LE_UI_BUTTON;
 
-  ui_element->button =
-      (le_ui_button){.callback_hover = button_create_data->callback_hover,
-                     .callback_press = button_create_data->callback_press,
-                     .callback_drag = button_create_data->callback_drag};
+  ui_element->button = (le_ui_button){
+      .callback_hover = button_create_data->callback_hover,
+      .callback_press = button_create_data->callback_press,
+      .callback_drag = button_create_data->callback_drag,
+      .event_hover = button_create_data->event_hover,
+      .event_press = button_create_data->event_press,
+      .event_drag = button_create_data->event_drag,
+  };
 
   le_ui_button *ui_button = (le_ui_button *)&ui_element->button;
-  if (button_create_data->callback_hover_data) {
-    ui_button->callback_hover_data = *button_create_data->callback_hover_data;
+  if (button_create_data->hover_data) {
+    ui_button->hover_data = *button_create_data->hover_data;
   }
-  if (button_create_data->callback_press_data) {
-    ui_button->callback_press_data = *button_create_data->callback_press_data;
+  if (button_create_data->press_data) {
+    ui_button->press_data = *button_create_data->press_data;
   }
-  if (button_create_data->callback_drag_data) {
-    ui_button->callback_drag_data = *button_create_data->callback_drag_data;
+  if (button_create_data->drag_data) {
+    ui_button->drag_data = *button_create_data->drag_data;
   }
 
   le_entity *entity =
@@ -601,20 +605,29 @@ void le_ui_button_set_size(le_ui_element_addr button_addr, Vector2 size) {
   le_physics_object_set_size(physics_object_addr, (Vector3){size.x, size.y, 0});
 }
 
-le_ui_element_addr le_ui_button_double_state_create(le_ui_context_addr context_addr, le_ui_button_create_data *button1_create_data, le_ui_button_create_data *button2_create_data) {
+le_ui_element_addr le_ui_button_double_state_create(
+    le_ui_context_addr context_addr,
+    le_ui_button_create_data *button1_create_data,
+                                                    le_ui_button_create_data *button2_create_data) {
   le_ui_element_addr ui_element_addr = le_ui_element_create(context_addr);
+  le_ui_element_addr button1_addr = le_ui_button_create(context_addr, button1_create_data);
+  le_ui_element_addr button2_addr = le_ui_button_create(context_addr, button2_create_data);
+
   le_ui_element *ui_element = le_ui_element_get(ui_element_addr);
   ui_element->is_draggable = 0;
   ui_element->flag_handle_events = 0;
   ui_element->type = LE_UI_BUTTON_DOUBLE_STATE;
-  ui_element->button_double_state.buttons[0] = le_ui_button_create(context_addr, button1_create_data);
-  ui_element->button_double_state.buttons[1] = le_ui_button_create(context_addr, button2_create_data);
+
+  ui_element->button_double_state.buttons[0] = button1_addr;
+  ui_element->button_double_state.buttons[1] = button2_addr;
+
   le_ui_element_disable(ui_element->button_double_state.buttons[1]);
   ui_element->button_double_state.active_button = 0;
   return ui_element_addr;
 }
 
-void le_ui_button_double_state_change_state(le_ui_element_addr ui_element_addr, int state) {
+void le_ui_button_double_state_change_state(le_ui_element_addr ui_element_addr,
+                                            int state) {
   le_ui_element *ui_element = le_ui_element_get(ui_element_addr);
   le_ui_button_double_state *double_state = &ui_element->button_double_state;
   le_ui_element_disable(double_state->buttons[double_state->active_button]);
@@ -686,9 +699,10 @@ void le_ui_mouse_release(void *ptr, le_data *event_data) {
       if (element->type == LE_UI_BUTTON) {
         le_ui_button *button_data = (le_ui_button *)&element->button;
         if (button_data->callback_press) {
-          button_data->callback_press(&button_data->callback_press_data);
-        } else {
-          le_error_not_found("button callback_press()");
+          button_data->callback_press(&button_data->press_data);
+        }
+        if (button_data->event_press.channel_index != LE_EVENT_UNDEFINED) {
+          le_event_dispatch(button_data->event_press, &button_data->press_data);
         }
       }
     }
@@ -743,11 +757,13 @@ void le_ui_mouse_drag(void *ptr, le_data *event_data) {
       le_ui_button_move(le_ui_event_state.pressed, relative_delta);
     }
     if (button->callback_drag) {
-      button->callback_drag(&button->callback_drag_data, event_data);
+      button->callback_drag(&button->drag_data, event_data);
+    }
+    if (button->event_drag.channel_index != LE_EVENT_UNDEFINED) {
+      le_event_dispatch(button->event_drag, &button->drag_data);
     }
     break;
   default:
-    le_error_critical("unhandled element at ui_mouse_drag");
     break;
   }
 }
@@ -806,9 +822,20 @@ void le_ui_mouse_hover_element_get(Vector2 mouse_position) {
   le_ui_event_state.is_hovered_exists = 0;
   le_ui_system *active_system =
       &le_ui_manager.systems[le_ui_manager.active_system];
+  if (!active_system->count)
+    return;
+
   for (size_t icontext = active_system->count - 1;; icontext--) {
     le_ui_context *context = &active_system->contexts[icontext];
     Vector2 mouse_position_final = mouse_position;
+    if (context->flag_deleted || !context->flag_handle_events ||
+        context->count == 0) {
+      if (icontext != 0) {
+        continue;
+      } else {
+        break;
+      }
+    }
     if (context->camera_2d && context->render_to_physics_transformation) {
       mouse_position_final =
           context->render_to_physics_transformation(GetScreenToWorld2D(
@@ -816,9 +843,7 @@ void le_ui_mouse_hover_element_get(Vector2 mouse_position) {
                                  le_render_manager.window_camera),
               *context->camera_2d));
     }
-    if (context->flag_deleted || !context->flag_handle_events ||
-        context->count == 0)
-      continue;
+
     for (size_t ielement = context->count - 1;; ielement--) {
       le_ui_element *element = &context->elements[ielement];
       if (!element->flag_deleted && element->flag_handle_events) {
@@ -836,7 +861,18 @@ void le_ui_mouse_hover_element_get(Vector2 mouse_position) {
               (le_ui_element_addr){.system_index = le_ui_manager.active_system,
                                    .context_index = icontext,
                                    .element_index = ielement};
-
+          switch (element->type) {
+          case LE_UI_BUTTON:
+            if (element->button.callback_hover) {
+              element->button.callback_hover(&element->button.hover_data);
+            }
+            if (element->button.event_hover.channel_index != LE_EVENT_UNDEFINED) {
+              le_event_dispatch(element->button.event_hover, &(element->button.hover_data));
+            }
+            break;
+          default:
+            break;
+          }
           // ONLY GET ONE HOVERED
           return;
         }

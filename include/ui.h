@@ -12,12 +12,15 @@
 typedef struct {
   int flag_hovered;
   int flag_pressed;
-  le_data callback_hover_data;
-  le_data callback_press_data;
-  le_data callback_drag_data;
-  void (*callback_hover)(le_data *callback_hover_data);
-  void (*callback_press)(le_data *callback_press_data);
-  void (*callback_drag)(le_data *callback_drag_data, le_data *mouse_drag_data);
+  le_data hover_data;
+  le_data press_data;
+  le_data drag_data;
+  void (*callback_hover)(le_data *hover_data);
+  void (*callback_press)(le_data *press_data);
+  void (*callback_drag)(le_data *drag_data, le_data *mouse_drag_data);
+  le_event_channel_addr event_hover;
+  le_event_channel_addr event_press;
+  le_event_channel_addr event_drag;
 } le_ui_button;
 
 typedef struct {
@@ -35,12 +38,15 @@ typedef struct {
     le_renderable_button_render_type_color color_data;
     le_renderable_button_render_type_texture texture_data;
   };
-  le_data *callback_hover_data;
-  le_data *callback_press_data;
-  le_data *callback_drag_data;
+  le_data *hover_data;
+  le_data *press_data;
+  le_data *drag_data;
   void (*callback_hover)(le_data *hover_data);
   void (*callback_press)(le_data *press_data);
   void (*callback_drag)(le_data *drag_data, le_data *mouse_drag_data);
+  le_event_channel_addr event_hover;
+  le_event_channel_addr event_press;
+  le_event_channel_addr event_drag;
 } le_ui_button_create_data;
 
 typedef enum {
