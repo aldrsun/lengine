@@ -488,6 +488,18 @@ le_ui_button_create(le_ui_context_addr context_addr,
     ui_button->drag_data = *button_create_data->drag_data;
   }
 
+  Vector2 render_position = button_create_data->position;
+  Vector2 render_size = button_create_data->size;
+  le_ui_context *context = le_ui_context_get(context_addr);
+  if (context->physics_to_render_transformation) {
+    render_position =
+        context->physics_to_render_transformation(button_create_data->position);
+    render_size =
+        context->physics_to_render_transformation(button_create_data->size);
+    render_size.y = -render_size.y;
+    render_position.y -= render_size.y;
+  }
+
   le_entity *entity =
       le_entity_get(le_ui_element_get_entity_addr(ui_element_addr));
   le_renderable *renderable = le_renderable_get(entity->renderable);
@@ -511,14 +523,15 @@ le_ui_button_create(le_ui_context_addr context_addr,
         .color_foreground = button_create_data->color_data.color_foreground,
         .color_border = button_create_data->color_data.color_border,
         .border_thickness = button_create_data->color_data.border_thickness,
+        .font = button_create_data->color_data.font,
     };
     color_data->text =
         le_malloc(strlen(button_create_data->color_data.text) + 1);
     memcpy(color_data->text, button_create_data->color_data.text,
            strlen(button_create_data->color_data.text) + 1);
     renderable->button = (le_renderable_button){
-        .position = button_create_data->position,
-        .size = button_create_data->size,
+        .position = render_position,
+        .size = render_size,
         .state = LE_RENDERABLE_BUTTON_STATE_DEFAULT,
         .render_type = LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR,
         .render_data = (void *)color_data};
@@ -530,8 +543,8 @@ le_ui_button_create(le_ui_context_addr context_addr,
     texture_data->texture = button_create_data->texture_data.texture;
 
     renderable->button = (le_renderable_button){
-        .position = button_create_data->position,
-        .size = button_create_data->size,
+        .position = render_position,
+        .size = render_size,
         .state = LE_RENDERABLE_BUTTON_STATE_DEFAULT,
         .render_type = LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE,
         .render_data = (void *)texture_data};
@@ -559,6 +572,7 @@ void le_ui_button_set_position(le_ui_element_addr button_addr,
   if (context->physics_to_render_transformation) {
     position_render = context->physics_to_render_transformation(position);
   }
+
   le_renderable_ui_set_position(entity->renderable, position_render);
 
   le_physics_object_set_position(entity->physics_object,
@@ -608,10 +622,12 @@ void le_ui_button_set_size(le_ui_element_addr button_addr, Vector2 size) {
 le_ui_element_addr le_ui_button_double_state_create(
     le_ui_context_addr context_addr,
     le_ui_button_create_data *button1_create_data,
-                                                    le_ui_button_create_data *button2_create_data) {
+    le_ui_button_create_data *button2_create_data) {
   le_ui_element_addr ui_element_addr = le_ui_element_create(context_addr);
-  le_ui_element_addr button1_addr = le_ui_button_create(context_addr, button1_create_data);
-  le_ui_element_addr button2_addr = le_ui_button_create(context_addr, button2_create_data);
+  le_ui_element_addr button1_addr =
+      le_ui_button_create(context_addr, button1_create_data);
+  le_ui_element_addr button2_addr =
+      le_ui_button_create(context_addr, button2_create_data);
 
   le_ui_element *ui_element = le_ui_element_get(ui_element_addr);
   ui_element->is_draggable = 0;
@@ -724,6 +740,7 @@ void le_ui_mouse_drag(void *ptr, le_data *event_data) {
     return;
   Vector2 previous_mouse_position;
   Vector2 mouse_position;
+  Vector2 relative_delta;
   le_ui_context *context = le_ui_context_get(
       (le_ui_context_addr){le_ui_event_state.pressed.system_index,
                            le_ui_event_state.pressed.context_index});
@@ -739,6 +756,9 @@ void le_ui_mouse_drag(void *ptr, le_data *event_data) {
         context->render_to_physics_transformation(GetScreenToWorld2D(
             (Vector2){event_data->mouse_move.x, event_data->mouse_move.y},
             *context->camera_2d));
+    relative_delta = Vector2Subtract(mouse_position, previous_mouse_position);
+    event_data->mouse_move_world = (le_data_mouse_move_world){
+        .position = mouse_position, .delta = relative_delta};
   } else {
     previous_mouse_position = GetScreenToWorld2D(
         (Vector2){event_data->mouse_move.x - event_data->mouse_move.delta_x,
@@ -747,9 +767,8 @@ void le_ui_mouse_drag(void *ptr, le_data *event_data) {
     mouse_position = GetScreenToWorld2D(
         (Vector2){event_data->mouse_move.x, event_data->mouse_move.y},
         le_render_manager.window_camera);
+    relative_delta = Vector2Subtract(mouse_position, previous_mouse_position);
   }
-  Vector2 relative_delta =
-      Vector2Subtract(mouse_position, previous_mouse_position);
   le_ui_button *button = &le_ui_element_get(le_ui_event_state.pressed)->button;
   switch (le_ui_element_get(le_ui_event_state.pressed)->type) {
   case LE_UI_BUTTON:
@@ -866,8 +885,10 @@ void le_ui_mouse_hover_element_get(Vector2 mouse_position) {
             if (element->button.callback_hover) {
               element->button.callback_hover(&element->button.hover_data);
             }
-            if (element->button.event_hover.channel_index != LE_EVENT_UNDEFINED) {
-              le_event_dispatch(element->button.event_hover, &(element->button.hover_data));
+            if (element->button.event_hover.channel_index !=
+                LE_EVENT_UNDEFINED) {
+              le_event_dispatch(element->button.event_hover,
+                                &(element->button.hover_data));
             }
             break;
           default:

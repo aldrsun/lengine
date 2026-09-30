@@ -142,7 +142,7 @@ le_entity_context_addr le_entity_context_create(le_entity_system_addr system_add
   }
 
   le_render_context_addr render_context = le_render_context_create(le_entity_manager.active_render_system, render_context_type);
-  le_physics_context_addr physics_context = le_physics_context_create(le_entity_manager.active_render_system);
+  le_physics_context_addr physics_context = le_physics_context_create(le_entity_manager.active_physics_system);
 
   for (size_t i = 0; i < entity_system->count; i ++) {
     if (entity_system->contexts[i].flag_deleted) {

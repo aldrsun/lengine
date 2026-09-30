@@ -13,6 +13,11 @@ typedef struct {
 } le_data_mouse_move;
 
 typedef struct {
+  Vector2 position;
+  Vector2 delta;
+} le_data_mouse_move_world;
+
+typedef struct {
   int x, y;
   int movement;
 } le_data_mouse_wheel_move;
@@ -23,8 +28,11 @@ typedef struct {
 
 typedef struct {
   int keycode;
-  int character;
-} le_data_key;
+} le_data_keydown;
+
+typedef struct {
+  int codepoint;
+} le_data_text;
 
 typedef struct {
   void *ptr;
@@ -39,8 +47,10 @@ typedef struct {
 typedef union {
   le_data_mouse_position mouse_position;
   le_data_mouse_move mouse_move;
+  le_data_mouse_move_world mouse_move_world;
   le_data_mouse_wheel_move mouse_wheel_move;
-  le_data_key key;
+  le_data_keydown keydown;
+  le_data_text text;
   le_animation_addr animation_addr;
   le_animation_system_addr animation_system_addr;
   le_entity_system_addr entity_system_addr;

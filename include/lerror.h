@@ -34,9 +34,9 @@ LE_DECLARE_CRITICAL_ERROR_FUNC(le_error_malloc_null);
 
 LE_DECLARE_CRITICAL_ERROR_FUNC(le_error_realloc_null);
 
-
 // Lengine specific errors
 LE_DECLARE_CRITICAL_ERROR_FUNC_CUSTOM_MESSAGE(le_error_critical);
+LE_DECLARE_CRITICAL_ERROR_FUNC_CUSTOM_MESSAGE(le_error_critical_file);
 
 LE_DECLARE_ERROR_FUNC_CUSTOM_MESSAGE(le_error_out_of_bounds);
 LE_DECLARE_ERROR_FUNC_CUSTOM_MESSAGE(le_error_not_found);

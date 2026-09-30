@@ -900,6 +900,7 @@ void le_renderable_remove(le_renderable_addr renderable_addr) {
   case LE_RENDERABLE_RECTANGLE_V:
     //  case LE_RENDERABLE_MESH_NODE:
   case LE_RENDERABLE_LINE2D:
+  default:
     break;
   }
   /*
@@ -1067,7 +1068,7 @@ void le_renderable_button_initialize(le_renderable_button *button) {
     button->state = LE_RENDERABLE_BUTTON_STATE_DEFAULT;
 
     Vector2 text_size =
-        MeasureTextEx(GetFontDefault(), color_data->text, color_data->font_size,
+      MeasureTextEx(color_data->font ? *color_data->font : GetFontDefault(), color_data->text, color_data->font_size,
                       color_data->font_spacing);
     color_data->text_relative_position.x = (button->size.x - text_size.x) / 2;
     color_data->text_relative_position.y = (button->size.y - text_size.y) / 2;
@@ -1452,7 +1453,8 @@ void le_render_rectangle_textured(
       (Rectangle){rectangle_textured->position.x,
                   rectangle_textured->position.y, rectangle_textured->size.x,
                   rectangle_textured->size.y},
-      (Vector2){0.0f, 0.0f}, 0.0f, WHITE);
+      (Vector2){rectangle_textured->size.x / 2, rectangle_textured->size.y / 2},
+      rectangle_textured->rotation, WHITE);
 }
 
 void le_render_text(le_renderable_text *text) {
@@ -1480,7 +1482,7 @@ void le_render_button_color(le_renderable_button *button) {
                          color_data->color_border);
   }
   DrawTextEx(
-      GetFontDefault(), color_data->text,
+      color_data->font ? *color_data->font : GetFontDefault(), color_data->text,
       (Vector2){button->position.x + color_data->text_relative_position.x,
                 button->position.y + color_data->text_relative_position.y},
       color_data->font_size, color_data->font_spacing,

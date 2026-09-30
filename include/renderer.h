@@ -52,6 +52,7 @@ typedef struct {
 typedef struct {
   Vector2 position;
   Vector2 size;
+  float rotation;
   le_texture_label texture;
 } le_renderable_rectangle_textured;
 
@@ -112,6 +113,7 @@ typedef struct {
   Color color_press;
   Color color_foreground;
   char *text;
+  Font *font;
 } le_renderable_button_render_type_color;
 
 typedef struct {

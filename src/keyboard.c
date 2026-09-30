@@ -100,10 +100,8 @@ void le_keyboard_events_dispacth() {
       if (le_keyboard_events_manager.pressed_key_record.time_left_to_event[i] <=
           0) {
         le_data key;
-        key.key = (le_data_key){
+        key.keydown = (le_data_keydown){
             .keycode = le_keyboard_events_manager.pressed_key_record.keycode[i],
-            .character =
-                le_keyboard_events_manager.pressed_key_record.character[i],
         };
         le_event_dispatch(
             (le_event_channel_addr){le_keyboard_events_manager.active_system,
@@ -114,7 +112,7 @@ void le_keyboard_events_dispacth() {
         i++;
         continue;
       }
-      i ++;
+      i++;
     } else {
       for (size_t j = i;
            j < le_keyboard_events_manager.pressed_key_record.count - 1; j++) {
@@ -131,28 +129,45 @@ void le_keyboard_events_dispacth() {
     }
   }
 
-  // TODO : Save pressed keys from previous frame and then check are they still
-  // down!
   int keycode = GetKeyPressed();
-  int character = GetCharPressed();
-  while (keycode) {
+  while (keycode > 0) {
+    TraceLog(LOG_DEBUG, "keycode = %d", keycode);
     size_t count = le_keyboard_events_manager.pressed_key_record.count;
     le_keyboard_events_manager.pressed_key_record.keycode[count] = keycode;
-    ;
-    le_keyboard_events_manager.pressed_key_record.character[count] = character;
     le_keyboard_events_manager.pressed_key_record.time_left_to_event[count] =
         0.25f;
     le_keyboard_events_manager.pressed_key_record.count++;
+
     le_data key;
-    key.key = (le_data_key){
+    key.keydown = (le_data_keydown){
         .keycode = keycode,
-        .character = character,
     };
     le_event_dispatch(
         (le_event_channel_addr){le_keyboard_events_manager.active_system,
                                 LE_EVENT_KEYBOARD},
         &key);
+
     keycode = GetKeyPressed();
-    character = GetCharPressed();
+  }
+
+  int codepoint = GetCharPressed();
+  while (codepoint > 0) {
+    TraceLog(LOG_DEBUG, "codepoint = %d", codepoint);
+    /*
+    int utf8_bytes_len = 0;
+    const char *utf8_char = CodepointToUTF8(codepoint, &utf8_bytes_len);
+     */
+
+    le_data text_event;
+    text_event.text = (le_data_text){
+        .codepoint = codepoint,
+    };
+
+    le_event_dispatch(
+        (le_event_channel_addr){le_keyboard_events_manager.active_system,
+                                LE_EVENT_TEXT_INPUT},
+        &text_event);
+
+    codepoint = GetCharPressed();
   }
 }

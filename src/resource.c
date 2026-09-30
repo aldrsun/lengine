@@ -3,6 +3,8 @@
 
 #include <raylib.h>
 
+#define MAX_CODEPOINTS 2024
+
 le_resource_system_list le_resource_manager;
 
 void le_resource_manager_reset() {
@@ -141,7 +143,7 @@ void le_resource_font_reserve(le_resource_system_addr system_addr,
 }
 
 void le_resource_font_load(le_resource_system_addr system_addr, size_t label,
-                              const char *file) {
+                           const char *file) {
   if (le_resource_manager.count < system_addr) {
     le_error_not_found("resource system");
   }
@@ -158,8 +160,56 @@ void le_resource_font_load(le_resource_system_addr system_addr, size_t label,
     le_error_out_of_bounds("font list");
     return;
   }
-  system->font_list.fonts[label].font = LoadFontEx(file, 128, 0, 0);
-  SetTextureFilter(system->font_list.fonts[label].font.texture, TEXTURE_FILTER_BILINEAR);
+
+  int codepoints[MAX_CODEPOINTS];
+  int count = 0;
+
+#define ADD_RANGE(start, end)                                                  \
+  for (int cp = (start); cp <= (end) && count < MAX_CODEPOINTS; cp++) {        \
+    codepoints[count++] = cp;                                                  \
+  }
+
+  // 1. Basic Latin / Printable ASCII (32 - 126)
+  ADD_RANGE(0x0020, 0x007E);
+
+  // 2. Latin-1 Supplement (160 - 255)
+  // Includes: Ç, ç, Ö, ö, Ü, ü, Spanish (ñ, ¿, ¡), German (ä, ö, ü, ß),
+  // French accents
+  ADD_RANGE(0x00A0, 0x00FF);
+
+  // 3. Latin Extended-A (256 - 383)
+  // Includes: Turkish (Ğ, ğ, İ, ı, Ş, ş), Polish, Czech, Romanian, Baltic
+  // letters
+  ADD_RANGE(0x0100, 0x017F);
+
+  // 4. Latin Extended-B (relevant subset: 384 - 591)
+  // Additional European letters, African Latin alphabets, Romanian Ș/Ț commas
+  ADD_RANGE(0x0180, 0x024F);
+
+  // 5. Cyrillic Basic (1024 - 1151)
+  // Covers Russian, Ukrainian, Belarusian, Bulgarian, Serbian, Macedonian
+  // (А-я, Ё, ё, etc.)
+  ADD_RANGE(0x0400, 0x047F);
+
+  // 6. Cyrillic Supplement (1152 - 1279)
+  // Additional Cyrillic letters used across Central Asian languages
+  ADD_RANGE(0x0480, 0x04FF);
+
+  // 7. General Punctuation & Common Symbols (8192 - 8303)
+  // Quotes (“ ” ‘ ’), dashes (– —), bullets (•), ellipsis (…), etc.
+  ADD_RANGE(0x2000, 0x206F);
+
+  // 8. Currency Symbols (8352 - 8399)
+  // Includes: Turkish Lira (₺: 0x20BA), Euro (€: 0x20AC), Ruble (₽: 0x20BD),
+  // Pound (£), etc.
+  ADD_RANGE(0x20A0, 0x20CF);
+
+#undef ADD_RANGE
+
+  system->font_list.fonts[label].font =
+      LoadFontEx(file, 256, codepoints, count);
+  SetTextureFilter(system->font_list.fonts[label].font.texture,
+                   TEXTURE_FILTER_BILINEAR);
   TraceLog(LOG_DEBUG, "loaded font.label = %zu", label);
 }
 
