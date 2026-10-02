@@ -74,7 +74,10 @@ void le_event_system_reset(le_event_system *system) {
     if (system->event_channels[j].listeners) {
       system->event_channels[j].count = 0;
       system->event_channels[j].capacity = 0;
-      free(system->event_channels[j].listeners);
+      if (system->event_channels[j].listeners) {
+        free(system->event_channels[j].listeners);
+        system->event_channels[j].listeners = NULL;
+      }
     }
   }
 }
@@ -121,11 +124,13 @@ le_event_listener_addr le_event_listener_create(le_event_channel_addr channel_ad
     size_t new_capacity = ec->capacity * 2;
     if (new_capacity == 0) {
       new_capacity = 1;
+      ec->listeners = (le_event_listener *)le_malloc(sizeof(le_event_listener) *
+                                                     new_capacity);
+
+    } else {
+      ec->listeners = (le_event_listener *)le_realloc(
+          ec->listeners, sizeof(le_event_listener) * new_capacity);
     }
-    ec->listeners = (le_event_listener*) le_realloc(
-                                                    ec->listeners,
-                                                    sizeof(le_event_listener) * new_capacity
-                                                    );
     ec->capacity = new_capacity;
   }
 

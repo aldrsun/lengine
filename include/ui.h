@@ -12,14 +12,18 @@
 typedef struct {
   int flag_hovered;
   int flag_pressed;
+  int flag_rpressed;
   le_data hover_data;
   le_data press_data;
+  le_data rpress_data;
   le_data drag_data;
   void (*callback_hover)(le_data *hover_data);
   void (*callback_press)(le_data *press_data);
+  void (*callback_rpress)(le_data *press_data);
   void (*callback_drag)(le_data *drag_data, le_data *mouse_drag_data);
   le_event_channel_addr event_hover;
   le_event_channel_addr event_press;
+  le_event_channel_addr event_rpress;
   le_event_channel_addr event_drag;
 } le_ui_button;
 
@@ -40,12 +44,15 @@ typedef struct {
   };
   le_data *hover_data;
   le_data *press_data;
+  le_data *rpress_data;
   le_data *drag_data;
   void (*callback_hover)(le_data *hover_data);
   void (*callback_press)(le_data *press_data);
+  void (*callback_rpress)(le_data *press_data);
   void (*callback_drag)(le_data *drag_data, le_data *mouse_drag_data);
   le_event_channel_addr event_hover;
   le_event_channel_addr event_press;
+  le_event_channel_addr event_rpress;
   le_event_channel_addr event_drag;
 } le_ui_button_create_data;
 
@@ -155,8 +162,10 @@ void le_ui_button_double_state_change_state(le_ui_element_addr ui_element_addr, 
 typedef struct {
   int is_hovered_exists;
   int is_pressed_exists;
+  int is_rpressed_exists;
   le_ui_element_addr hovered;
   le_ui_element_addr pressed;
+  le_ui_element_addr rpressed;
 } le_ui_event_data;
 
 extern le_ui_event_data le_ui_event_state;
@@ -165,7 +174,9 @@ typedef struct {
   int flag_listeners_registered;
   le_event_listener_addr le_ui_mouse_move_listener;
   le_event_listener_addr le_ui_mouse_press_listener;
+  le_event_listener_addr le_ui_mouse_rpress_listener;
   le_event_listener_addr le_ui_mouse_release_listener;
+  le_event_listener_addr le_ui_mouse_rrelease_listener;
   le_event_listener_addr le_ui_mouse_drag_listener;
 } le_ui_listeners_data;
 
@@ -176,7 +187,9 @@ void le_ui_listeners_remove();
 
 void le_ui_mouse_move(void *, le_data *event);
 void le_ui_mouse_press(void *, le_data *event);
+void le_ui_mouse_rpress(void *, le_data *event);
 void le_ui_mouse_release(void *, le_data *event);
+void le_ui_mouse_rrelease(void *, le_data *event);
 void le_ui_mouse_drag(void *, le_data *event);
 
 void le_ui_mouse_handle_hover(Vector2 mouse_move);
