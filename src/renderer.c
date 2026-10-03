@@ -410,27 +410,27 @@ le_render_system_addr le_render_system_create() {
     created = 1;
   }
 
-  for (size_t i = 0; i < le_render_manager.count; i++) {
-    if (le_render_manager.systems[i].flag_deleted) {
-      le_render_system_zero_init(&le_render_manager.systems[i]);
-      new_system_index = i;
-      created = 1;
-      break;
+  if (!created) {
+    for (size_t i = 0; i < le_render_manager.count; i++) {
+      if (le_render_manager.systems[i].flag_deleted) {
+        le_render_system_zero_init(&le_render_manager.systems[i]);
+        new_system_index = i;
+        created = 1;
+        break;
+      }
     }
   }
 
-  if (le_render_manager.capacity <= le_render_manager.count) {
-    size_t new_capacity = le_render_manager.capacity * 2;
-    le_render_manager.systems = (le_render_system *)le_realloc(
-        le_render_manager.systems, sizeof(le_render_system) * new_capacity);
-    le_render_manager.capacity = new_capacity;
-  }
-
   if (!created) {
+    if (le_render_manager.capacity <= le_render_manager.count) {
+      size_t new_capacity = le_render_manager.capacity * 2;
+      le_render_manager.systems = (le_render_system *)le_realloc(
+          le_render_manager.systems, sizeof(le_render_system) * new_capacity);
+      le_render_manager.capacity = new_capacity;
+    }
     new_system_index = le_render_manager.count;
+    le_render_manager.count++;
   }
-
-  le_render_manager.count++;
 
   le_render_system *system = &le_render_manager.systems[new_system_index];
   le_render_system_zero_init(system);
