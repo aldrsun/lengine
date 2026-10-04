@@ -49,6 +49,8 @@ le_scene_addr le_scene_create(void (*update)(void *variable, float dt),
 }
 
 void le_scene_make_active(le_scene_addr scene_addr) {
+  le_scene_manager.flag_scene_changed = 1;
+
   le_scene_manager.active_scene_addr = scene_addr;
 
   le_ui_event_state = (le_ui_event_data){0};

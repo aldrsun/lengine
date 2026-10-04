@@ -79,6 +79,7 @@ le_line_renderer2d le_line_renderer_init(size_t initial_capacity) {
   r.vbo_id = 0;
 
   r.shader = LoadShaderFromMemory(line2d_vs, line2d_fs);
+  r.flag_shader_exist = 1;
   r.mvp_loc = GetShaderLocation(r.shader, "mvp");
 
   le_line_renderer_ensure_capacity(&r, initial_capacity > 0 ? initial_capacity
@@ -226,6 +227,7 @@ le_rect_renderer2d le_rect_renderer_init(size_t max_rects) {
   r.vbo_id = 0;
 
   r.shader = LoadShaderFromMemory(rect2d_vs, rect2d_fs);
+  r.flag_shader_exist = 1;
   r.mvp_loc = GetShaderLocation(r.shader, "mvp");
 
   le_rect_renderer_ensure_capacity(&r, max_rects > 0 ? max_rects : 1024);
@@ -471,6 +473,8 @@ void le_render_system_reset(le_render_system *render_system) {
 
   free(render_system->render_context);
   render_system->render_context = NULL;
+  render_system->count = 0;
+  render_system->capacity = 0;
 }
 
 void le_render_system_zero_init(le_render_system *render_system) {
@@ -507,7 +511,6 @@ le_render_context_create(le_render_system_addr system_addr,
   if (!context_created) {
     for (size_t i = 0; i < render_system->count; i++) {
       if (render_system->render_context[i].flag_deleted) {
-        le_render_context_zero_init(&render_system->render_context[i]);
         addr.context_index = i;
         context_created = 1;
         break;
@@ -590,6 +593,7 @@ void le_render_context_remove(le_render_context_addr context_addr) {
   if (le_render_manager.systems[context_addr.system_index].count <=
       context_addr.context_index) {
     le_error_out_of_bounds("render context");
+    abort();
     return;
   }
 #endif
@@ -636,7 +640,27 @@ void le_render_context_reset(le_render_context *context) {
       context->transforms = NULL;
     }
     context->transforms_capacity = 0;
-  */
+   */
+  if (context->type == LE_RENDER_CONTEXT_ALL_LINE2D) {
+    if (context->line_renderer.flag_shader_exist) {
+      UnloadShader(context->line_renderer.shader);
+      context->line_renderer.flag_shader_exist = 0;
+    }
+    if (context->line_renderer.vertices) {
+      free(context->line_renderer.vertices);
+      context->line_renderer.vertices = NULL;
+    }
+  }
+  if (context->type == LE_RENDER_CONTEXT_ALL_RECTANGLE_V) {
+    if (context->rect_renderer.flag_shader_exist) {
+      UnloadShader(context->rect_renderer.shader);
+      context->rect_renderer.flag_shader_exist = 0;
+    }
+    if(context->rect_renderer.vertices) {
+      free(context->rect_renderer.vertices);
+      context->rect_renderer.vertices = NULL;
+    }
+  }
   if (context->renderables) {
     free(context->renderables);
     context->renderables = NULL;
@@ -1080,9 +1104,21 @@ void le_renderable_button_initialize(le_renderable_button *button) {
 
 void le_renderable_button_reset(le_renderable_button *button) {
   if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR) {
-    if (((le_renderable_button_render_type_color *)button->render_data)->text) {
-      free(((le_renderable_button_render_type_color *)button->render_data)
-               ->text);
+    if (button->render_data) {
+      le_renderable_button_render_type_color *color_data =
+        (le_renderable_button_render_type_color *)button->render_data;
+      if (color_data->text) {
+        free(color_data->text);
+        color_data->text = NULL;
+      }
+      free(button->render_data);
+      button->render_data = NULL;
+    }
+  }
+  if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE) {
+    if (button->render_data) {
+      free(button->render_data);
+      button->render_data = NULL;
     }
   }
 }

@@ -40,7 +40,10 @@ void le_run() {
     if (WindowShouldClose()) {
       break;
     }
-
+    if (le_scene_manager.flag_scene_changed) {
+      le_scene_manager.flag_scene_changed = 0;
+      continue;
+    }
     le_timer_system_update(dt);
 
     scene->update(scene->update_variable, dt);

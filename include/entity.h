@@ -67,6 +67,7 @@ le_entity *le_entity_create(le_entity_context_addr entity_context_addr);
 le_entity_addr le_entity_create_ui_element(le_entity_context_addr entity_context_addr);
 le_entity *le_entity_get(le_entity_addr addr);
 le_renderable *le_entity_get_renderable(le_entity_addr addr);
+le_renderable_addr le_entity_get_renderable_addr(le_entity_addr addr);
 le_physics_object *le_entity_get_physics_object(le_entity_addr addr);
 void le_entity_remove(le_entity_addr addr);
 // void le_entity_reset(le_entity *entity); // no data to free

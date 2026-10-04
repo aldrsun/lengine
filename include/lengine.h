@@ -4,7 +4,6 @@
 #include "container.h"
 #include "custom_data.h"
 #include "event.h"
-#include "event.h"
 #include "lmemory.h"
 #include "physics.h"
 #include "resource.h"

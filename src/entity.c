@@ -347,6 +347,13 @@ le_renderable *le_entity_get_renderable(le_entity_addr entity_addr) {
                            .entities[entity_addr.entity_index].renderable);
 }
 
+le_renderable_addr le_entity_get_renderable_addr(le_entity_addr entity_addr) {
+  return le_entity_manager
+                           .systems[entity_addr.system_index]
+                           .contexts[entity_addr.context_index]
+                           .entities[entity_addr.entity_index].renderable;
+}
+
 le_physics_object *le_entity_get_physics_object(le_entity_addr entity_addr) {
   return le_physics_object_get(
                            le_entity_manager

@@ -20,6 +20,7 @@ typedef struct {
   size_t count;
   size_t capacity;
   le_scene *scenes;
+  int flag_scene_changed;
 } le_scene_list;
 
 extern le_scene_list le_scene_manager;

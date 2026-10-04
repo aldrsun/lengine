@@ -430,13 +430,19 @@ void le_ui_element_reset(le_ui_element *element) {
     return;
   }
 
-  // TODO :
-  switch (element->type) {
-  case LE_UI_UNDEFINED:
-  case LE_UI_BUTTON:
-    break;
-  case LE_UI_BUTTON_DOUBLE_STATE:
-    break;
+  if (element->type == LE_UI_BUTTON) {
+    le_renderable_remove(le_entity_get_renderable_addr(element->entity));
+  }
+  if (element->type == LE_UI_BUTTON_DOUBLE_STATE) {
+    // TODO: DO IT PROPERLY!
+    le_ui_element *button1 =
+      le_ui_element_get(element->button_double_state.buttons[0]);
+    le_ui_element_enable(element->button_double_state.buttons[0]);
+    le_ui_element *button2 =
+      le_ui_element_get(element->button_double_state.buttons[1]);
+    le_ui_element_enable(element->button_double_state.buttons[1]);
+    le_renderable_remove(le_entity_get_renderable_addr(button1->entity));
+    le_renderable_remove(le_entity_get_renderable_addr(button2->entity));
   }
 }
 
