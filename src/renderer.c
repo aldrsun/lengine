@@ -503,7 +503,7 @@ le_render_context_create(le_render_system_addr system_addr,
     render_system->render_context =
         (le_render_context *)le_malloc(sizeof(le_render_context) * 1);
     render_system->capacity = 1;
-    render_system->count = 0;
+    render_system->count = 1;
     addr.context_index = 0;
     context_created = 1;
   }
@@ -527,10 +527,10 @@ le_render_context_create(le_render_system_addr system_addr,
       render_system->capacity = new_capacity;
     }
     addr.context_index = render_system->count;
+    render_system->count++;
     context_created = 1;
   }
 
-  render_system->count++;
   le_render_context *new_context =
       &render_system->render_context[addr.context_index];
   le_render_context_zero_init(new_context);
