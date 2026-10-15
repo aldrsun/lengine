@@ -420,6 +420,12 @@ void le_ui_element_remove(le_ui_element_addr ui_element_addr) {
   system->element_remove_queue[system->element_remove_queue_count] =
       ui_element_addr;
   system->element_remove_queue_count++;
+
+  le_ui_element *element = le_ui_element_get(ui_element_addr);
+  if (element->type == LE_UI_BUTTON_DOUBLE_STATE) {
+    le_ui_element_remove(element->button_double_state.buttons[0]);
+    le_ui_element_remove(element->button_double_state.buttons[1]);
+  }
 }
 
 void le_ui_element_reset(le_ui_element *element) {
@@ -432,15 +438,12 @@ void le_ui_element_reset(le_ui_element *element) {
     le_renderable_remove(le_entity_get_renderable_addr(element->entity));
   }
   if (element->type == LE_UI_BUTTON_DOUBLE_STATE) {
-    // TODO: DO IT PROPERLY!
-    le_ui_element *button1 =
-      le_ui_element_get(element->button_double_state.buttons[0]);
+    // TODO :
+    // These must be activated because checking if some rendereable will render
+    // uses renderable type. And deactivation makes type LE_RENDERABLE_UNDEFINED. So
+    // render system do not know its type when it is not active. This is bad design, will be fixed.
     le_ui_element_enable(element->button_double_state.buttons[0]);
-    le_ui_element *button2 =
-      le_ui_element_get(element->button_double_state.buttons[1]);
     le_ui_element_enable(element->button_double_state.buttons[1]);
-    le_renderable_remove(le_entity_get_renderable_addr(button1->entity));
-    le_renderable_remove(le_entity_get_renderable_addr(button2->entity));
   }
 }
 
