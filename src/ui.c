@@ -595,7 +595,7 @@ void le_ui_button_move(le_ui_element_addr button_addr, Vector2 displacement) {
   le_ui_context *ui_context = le_ui_context_get((le_ui_context_addr){
       button_addr.system_index, button_addr.context_index});
   Vector2 displacement_render = displacement;
-  if (ui_context->camera_2d && ui_context->render_to_physics_transformation) {
+  if (ui_context->camera_2d && ui_context->physics_to_render_transformation) {
     displacement_render =
         ui_context->physics_to_render_transformation(displacement);
   }
