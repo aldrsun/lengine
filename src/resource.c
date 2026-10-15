@@ -3,7 +3,7 @@
 
 #include <raylib.h>
 
-#define MAX_CODEPOINTS 2024
+#define MAX_CODEPOINTS 2048
 
 le_resource_system_list le_resource_manager;
 
@@ -54,6 +54,7 @@ le_resource_system_addr le_resource_system_create() {
 void le_resource_system_free(le_resource_system_addr system_addr) {
   if (le_resource_manager.count < system_addr) {
     le_error_not_found("resource system");
+    return;
   }
   le_resource_system *system = &le_resource_manager.systems[system_addr];
   if (!system) {
@@ -78,7 +79,6 @@ void le_resource_system_free(le_resource_system_addr system_addr) {
   if (system->texture_list.textures) {
     free(system->texture_list.textures);
   }
-  free(system);
 }
 
 void le_resource_texture_reserve(le_resource_system_addr system_addr,
