@@ -821,7 +821,7 @@ le_renderable_create_bulk(le_render_context_addr context_addr, size_t count) {
 
   le_renderable_reserve(context_addr, count);
   le_renderable_addr *renderable_addrs =
-      (le_renderable_addr *)le_malloc(count * sizeof(le_renderable_addr));
+    (le_renderable_addr *)le_malloc(sizeof(le_renderable_addr) * count);
   le_render_context *context =
       &le_render_manager.systems[context_addr.system_index]
            .render_context[context_addr.context_index];
@@ -834,16 +834,18 @@ le_renderable_create_bulk(le_render_context_addr context_addr, size_t count) {
       context->renderables =
           (le_renderable *)le_malloc(sizeof(le_renderable) * 1);
       context->capacity = 1;
-      context->count = 0;
+      context->count = 1;
       renderable_addr.renderable_index = 0;
       renderable_created = 1;
     }
 
     if (!renderable_created) {
-      for (size_t i = previous_renderable_index + 1; i < context->count; i++) {
-        if (context->renderables[i].flag_deleted) {
-          le_renderable_zero_init(&context->renderables[i]);
-          renderable_addr.renderable_index = i;
+      for (size_t j = previous_renderable_index + 1; j < context->count; j++) {
+        if (context->renderables[j].flag_deleted) {
+          le_renderable_zero_init(&context->renderables[j]);
+          renderable_addr.renderable_index = j;
+          renderable_created = 1;
+          break;
         }
       }
     }
@@ -859,38 +861,12 @@ le_renderable_create_bulk(le_render_context_addr context_addr, size_t count) {
 
     if (!renderable_created) {
       renderable_addr.renderable_index = context->count;
+      context->count++;
     }
-    context->count++;
 
     le_renderable *renderable =
         &context->renderables[renderable_addr.renderable_index];
     le_renderable_zero_init(renderable);
-    /*
-        if (context->transforms_capacity <= context->count_alive) {
-          if (context->transforms_capacity == 0) {
-            context->transforms = (Matrix *)le_malloc(sizeof(Matrix) * 1);
-            context->transform_renderable_index =
-                (size_t *)le_malloc(sizeof(size_t) * 1);
-            context->transforms_capacity = 1;
-          } else {
-            size_t new_transform_capacity = context->transforms_capacity * 2;
-            context->transforms = (Matrix *)le_realloc(
-                context->transforms, sizeof(Matrix) * new_transform_capacity);
-            context->transform_renderable_index =
-                (size_t *)le_realloc(context->transform_renderable_index,
-                                     sizeof(size_t) * new_transform_capacity);
-            context->transforms_capacity = new_transform_capacity;
-          }
-        }
-        renderable->transform_addr = (le_renderable_transform_addr){
-            .context_addr = context_addr,
-            .transform_index = context->count_alive,
-        };
-        context->transform_renderable_index[context->count_alive] =
-            renderable_addr.renderable_index;
-        context->transforms[context->count_alive] = MatrixIdentity();
-        context->count_alive++;
-        */
     renderable_addrs[i] = renderable_addr;
     previous_renderable_index = renderable_addr.renderable_index;
   }
