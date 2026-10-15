@@ -1,44 +1,36 @@
 #ifndef RESOURCE_H
 #define RESOURCE_H
 
-#include "address.h"
-#include <raylib.h>
 #include <stdlib.h>
+#include <stdint.h>
+#include <raylib.h>
+
+#include "address.h"
 
 typedef struct {
   Texture2D texture;
+  uint8_t flag_is_loaded;
 } le_resource_texture;
 
 typedef struct {
-  size_t count;
   size_t capacity;
   le_resource_texture *textures;
 } le_resource_texture_list;
 
 typedef struct {
   Font font;
+  uint8_t flag_is_loaded;
+  uint8_t flag_is_default_font;
 } le_resource_font;
 
 typedef struct {
-  size_t count;
   size_t capacity;
   le_resource_font *fonts;
 } le_resource_font_list;
 
 typedef struct {
-  Model model;
-} le_resource_model;
-
-typedef struct {
-  size_t count;
-  size_t capacity;
-  le_resource_model *models;
-} le_resource_model_list;
-
-typedef struct {
   le_resource_texture_list texture_list;
   le_resource_font_list font_list;
-  le_resource_model_list model_list;
 } le_resource_system;
 
 typedef struct {
