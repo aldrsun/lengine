@@ -23,6 +23,7 @@ void le_initialize(int width, int height, const char* title, le_scene_addr scene
   if (function) {
     shutdown_function = *function;
   }
+  le_timer_system_initialize();
   le_scene_make_active(scene_addr);
   InitWindow(width, height, title);
 }

@@ -2,15 +2,18 @@
 #define LE_TIMER_H
 
 #include <stdlib.h>
+#include "custom_data.h"
 
 typedef size_t le_timer_addr;
 
 typedef struct {
-  void(*function)(void);
+  le_data callback_data;
+  void(*function)(le_data *data);
   int flag_deleted;
   float period;
   float time_passed;
   size_t count;
+  size_t limit; // stop at count == limit. 0 for infinite.
 } le_timer;
 
 typedef struct {
@@ -23,7 +26,7 @@ extern le_timer_system le_timer_manager;
 
 void le_timer_system_initialize();
 
-le_timer_addr le_timer_create(void(*function)(void));
+le_timer_addr le_timer_create(void(*function)(le_data *data), le_data *callback_data);
 
 le_timer *le_timer_get(le_timer_addr timer_addr);
 
