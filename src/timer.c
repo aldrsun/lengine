@@ -47,6 +47,8 @@ void le_timer_system_update(float dt) {
       timer->time_passed += dt;
       if (timer->period <= timer->time_passed) {
         timer->function(&timer->callback_data);
+        // callback might create a new timer so we cant trust that pointer anymore.
+        timer = &le_timer_manager.timers[i];
         timer->count ++;
         timer->time_passed -= timer->period;
         if (timer->count == timer->limit) {
