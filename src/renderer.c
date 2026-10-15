@@ -844,6 +844,9 @@ void le_renderable_remove_ptr(le_renderable *renderable) {
   case LE_RENDERABLE_TEXT:
     le_renderable_text_reset(&renderable->text);
     break;
+  case LE_RENDERABLE_TEXT_EX:
+    le_renderable_text_ex_reset(&renderable->text_ex);
+    break;
   case LE_RENDERABLE_UNDEFINED:
   case LE_RENDERABLE_RECTANGLE_V:
   case LE_RENDERABLE_LINE2D:
@@ -873,6 +876,13 @@ void le_renderable_text_reset(le_renderable_text *text) {
   if (text->text) {
     free(text->text);
     text->text = NULL;
+  }
+}
+
+void le_renderable_text_ex_reset(le_renderable_text_ex *text_ex) {
+  if (text_ex->text) {
+    free(text_ex->text);
+    text_ex->text = NULL;
   }
 }
 

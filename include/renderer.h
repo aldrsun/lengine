@@ -245,6 +245,8 @@ void le_renderable_text_set_position(le_renderable_text *text,
 void le_renderable_text_move(le_renderable_text *text, Vector2 displacement);
 void le_renderable_text_set_size(le_renderable_text *text, Vector2 size);
 
+void le_renderable_text_ex_reset(le_renderable_text_ex *text_ex);
+
 void le_renderable_button_initialize(le_renderable_button *button);
 void le_renderable_button_reset(le_renderable_button *button);
 void le_renderable_button_set_position(le_renderable_button *button,
