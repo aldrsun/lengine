@@ -105,17 +105,6 @@ void le_animation_system_update_animations(le_animation_system_addr system_addr,
     case LE_ANIMATION_UI:
       le_animation_update_ui_move(animation, dt);
       break;
-      /*
-    case LE_ANIMATION_MESH_MOVE:
-      le_animation_update_mesh_move(animation, dt);
-      break;
-    case LE_ANIMATION_MESH_ROTATE:
-      le_animation_update_mesh_rotate(animation, dt);
-      break;
-    case LE_ANIMATION_MESH_SCALE:
-      le_animation_update_mesh_scale(animation, dt);
-      break;
-      */
     case LE_ANIMATION_UNDEFINED:
     default:
       le_error_critical("animation type not specified");
@@ -154,91 +143,7 @@ void le_animation_update_ui_move(le_animation *animation, float dt) {
 
   le_ui_element_move(animation->ui_move.element_addr, delta_move);
 }
-/*
-void le_animation_update_mesh_move(le_animation *animation, float dt) {
-  Vector3 delta_move = (Vector3) { 0, 0, 0 };
-  if (animation->delay > 0) {
-    if (animation->delay < dt) {
-      delta_move.x += (dt - animation->delay) * animation->mesh_move.speed.x;
-      delta_move.y += (dt - animation->delay) * animation->mesh_move.speed.y;
-      delta_move.z += (dt - animation->delay) * animation->mesh_move.speed.z;
-      animation->delay = 0;
-      animation->duration_left -= dt;
-    } else {
-      animation->delay -= dt;
-    }
-  } else {
-    if (animation->duration_left > dt) {
-      delta_move.x += dt * animation->mesh_move.speed.x;
-      delta_move.y += dt * animation->mesh_move.speed.y;
-      delta_move.z += dt * animation->mesh_move.speed.z;
-      animation->duration_left -= dt;
-    } else {
-      le_renderable *renderable = le_renderable_get(animation->mesh_move.renderable_addr);
-      delta_move.x += animation->duration_left * animation->mesh_move.speed.x;
-      delta_move.y += animation->duration_left * animation->mesh_move.speed.y;
-      delta_move.z += animation->duration_left * animation->mesh_move.speed.z;
-      le_renderable_mesh_tree_move(animation->mesh_move.renderable_addr, delta_move, animation);
-      // TODO : FIX FINAL POSITIONS
-      //le_renderable_mesh_tree_set_position(animation->mesh_move.renderable_addr, animation->mesh_move.final_position, animation);
-      animation->duration_left = 0.0f;
-      animation->flag_finished = 1;
 
-      for (size_t i = 0; i < renderable->mesh_node.animation_count; i ++) {
-        if (le_animation_is_equal_animation_addr(&renderable->mesh_node.animations[i],
-                                                 &animation->addr)) {
-          renderable->mesh_node.animations[i] = renderable->mesh_node.animations[renderable->mesh_node.animation_count - 1];
-          renderable->mesh_node.animation_count --;
-          return;
-        }
-      }
-      le_error_critical("mesh_move animation could not found to delete");
-    }
-  }
-
-  le_renderable_mesh_tree_move(animation->mesh_move.renderable_addr, delta_move, animation);
-}
-
-void le_animation_update_mesh_rotate(le_animation *animation, float dt) {
-  Vector2 delta_angle = {0};
-  if (animation->delay > 0) {
-    if (animation->delay < dt) {
-      delta_angle.x += (dt - animation->delay) * animation->mesh_rotate.speed.x;
-      delta_angle.y += (dt - animation->delay) * animation->mesh_rotate.speed.y;
-      animation->delay = 0;
-      animation->duration_left -= dt;
-    } else {
-      animation->delay -= dt;
-      return;
-    }
-  } else {
-    if (animation->duration_left > dt) {
-      delta_angle.x += dt * animation->mesh_rotate.speed.x;
-      delta_angle.y += dt * animation->mesh_rotate.speed.y;
-      animation->duration_left -= dt;
-    } else {
-      le_renderable *renderable = le_renderable_get(animation->mesh_rotate.renderable_addr);
-      animation->duration_left = 0.0f;
-      animation->flag_finished = 1;
-      // TODO : ADD A SEPARATE ANIMATION DELETE FUNCTION
-      for (size_t i = 0; i < renderable->mesh_node.animation_count; i ++) {
-        if (le_animation_is_equal_animation_addr(&renderable->mesh_node.animations[i],
-                                                 &animation->addr)) {
-          renderable->mesh_node.animations[i] = renderable->mesh_node.animations[renderable->mesh_node.animation_count - 1];
-          renderable->mesh_node.animation_count --;
-          return;
-        }
-      }
-      le_error_critical("mesh_rotate animation could not found to delete");
-    }
-  }
-  le_renderable_mesh_tree_rotate(animation->mesh_rotate.renderable_addr, delta_angle, animation);
-}
-
-void le_animation_update_mesh_scale(le_animation *animation, float dt) {
-
-}
-*/
 le_animation *le_animation_get(le_animation_addr animation_addr) {
   return &le_animation_manager.systems[animation_addr.system_index]
     .animations[animation_addr.animation_index];
@@ -341,98 +246,7 @@ le_animation_addr le_animation_create_ui_move(le_animation_system_addr system_ad
   addr.animation_index = addr.animation_index;
   return addr;
 }
-/*
-le_animation_addr le_animation_create_mesh_move(le_animation_system_addr system_addr,
-                                                le_animation_mesh_move_create_data *animation_data) {
-  if (animation_data->duration == 0.0f) {
-    le_error_critical("animation duration cannot be 0");
-  }
 
-  le_animation_addr addr =  le_animation_create(system_addr);
-
-  le_animation *animation = le_animation_get(addr);
-  *animation = (le_animation) {
-    .addr = addr,
-    .type = LE_ANIMATION_MESH_MOVE,
-    .delay = animation_data->delay,
-    .duration_left = animation_data->duration,
-    .flag_deleted = 0,
-    .flag_pause = 0,
-    .flag_finished = 0,
-  };
-
-  le_renderable *renderable = le_renderable_get(animation_data->renderable_addr);
-  renderable->mesh_node.animations[renderable->mesh_node.animation_count] = addr;
-  renderable->mesh_node.animation_count ++;
-  if (renderable->mesh_node.animation_count > LE_RENDERABLE_MAX_ANIMATION_COUNT) {
-    le_error_critical("maximum renderable animation count exceeded");
-  }
-
-  le_render_context *context = le_render_context_get((le_render_context_addr) {
-      .system_index = animation_data->renderable_addr.system_index,
-      .context_index = animation_data->renderable_addr.context_index
-    });
-  le_transformation transformation = context->transforms[renderable->transform_addr.transform_index];
-  Vector3 final_position = (Vector3) {
-    transformation.m12 + animation_data->move.x,
-    transformation.m13 + animation_data->move.y,
-    transformation.m14 + animation_data->move.z,
-  };
-  animation->mesh_move = (le_animation_mesh_move) {
-    .speed = (Vector3) {
-      animation_data->move.x / animation_data->duration,
-      animation_data->move.y / animation_data->duration,
-      animation_data->move.z / animation_data->duration
-    },
-    .final_position = final_position,
-    .renderable_addr = animation_data->renderable_addr,
-    .physisc_object_addr = animation_data->physics_object_addr,
-  };
-  return addr;
-}
-
-le_animation_addr le_animation_create_mesh_rotate(le_animation_system_addr system_addr,
-                                                  le_animation_mesh_rotate_create_data *animation_data) {
-  if (animation_data->duration == 0.0f) {
-    le_error_critical("animation duration cannot be 0");
-  }
-
-#ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_animation_manager.count <= system_addr,
-                  "animation_system", "animation_create_mesh_rotate");
-#endif
-
-  le_animation_addr addr =  le_animation_create(system_addr);
-
-  le_animation *animation = le_animation_get(addr);
-  *animation = (le_animation) {
-    .addr = addr,
-    .type = LE_ANIMATION_MESH_ROTATE,
-    .delay = animation_data->delay,
-    .duration_left = animation_data->duration,
-    .flag_deleted = 0,
-    .flag_pause = 0,
-    .flag_finished = 0,
-  };
-
-  le_renderable *renderable = le_renderable_get(animation_data->renderable_addr);
-  renderable->mesh_node.animations[renderable->mesh_node.animation_count] = addr;
-  renderable->mesh_node.animation_count ++;
-  if (renderable->mesh_node.animation_count > LE_RENDERABLE_MAX_ANIMATION_COUNT) {
-    le_error_critical("maximum renderable animation count exceeded");
-  }
-
-  animation->mesh_rotate = (le_animation_mesh_rotate) {
-    .speed = (Vector2) {
-      animation_data->angle.x / animation_data->duration,
-      animation_data->angle.y / animation_data->duration
-    },
-    .renderable_addr = animation_data->renderable_addr,
-    .physisc_object_addr = animation_data->physics_object_addr,
-  };
-  return addr;
-}
-*/
 void le_animation_ui_on_finish(le_ui_element_addr element_addr, le_animation_addr animation_addr) {
 #ifdef LE_DEBUG
   LE_BOUNDS_CHECK(le_ui_manager.count < element_addr.system_index,
