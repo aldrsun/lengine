@@ -700,14 +700,14 @@ void le_ui_listeners_remove() {
   le_event_listener_remove(le_ui_listeners.le_ui_mouse_drag_listener);
 }
 
-void le_ui_mouse_move(void *ptr, le_data *event_data) {
+void le_ui_mouse_move(__attribute__((unused)) void *ptr, le_data *event_data) {
   Vector2 mouse_position = GetScreenToWorld2D(
       (Vector2){event_data->mouse_move.x, event_data->mouse_move.y},
       le_render_manager.window_camera);
   le_ui_mouse_handle_hover(mouse_position);
 }
 
-void le_ui_mouse_press(void *ptr, le_data *event_data) {
+void le_ui_mouse_press(__attribute__((unused)) void *ptr, le_data *event_data) {
   Vector2 mouse_position = GetScreenToWorld2D(
       (Vector2){event_data->mouse_position.x, event_data->mouse_position.y},
       le_render_manager.window_camera);
@@ -723,7 +723,7 @@ void le_ui_mouse_press(void *ptr, le_data *event_data) {
   }
 }
 
-void le_ui_mouse_rpress(void *ptr, le_data *event_data) {
+void le_ui_mouse_rpress(__attribute__((unused)) void *ptr, le_data *event_data) {
   Vector2 mouse_position = GetScreenToWorld2D(
       (Vector2){event_data->mouse_position.x, event_data->mouse_position.y},
       le_render_manager.window_camera);
@@ -738,7 +738,7 @@ void le_ui_mouse_rpress(void *ptr, le_data *event_data) {
   }
 }
 
-void le_ui_mouse_release(void *ptr, le_data *event_data) {
+void le_ui_mouse_release(__attribute__((unused)) void *ptr, le_data *event_data) {
   Vector2 mouse_position = GetScreenToWorld2D(
       (Vector2){event_data->mouse_position.x, event_data->mouse_position.y},
       le_render_manager.window_camera);
@@ -755,9 +755,12 @@ void le_ui_mouse_release(void *ptr, le_data *event_data) {
         }
       }
     }
+  }
 
-    // if callback creates an ui element, address might change
-    element = le_ui_element_get(le_ui_event_state.pressed);
+  // if callback creates an ui element, address might change
+  // if callback changes scene, event state might change
+  if (le_ui_event_state.is_pressed_exists) {
+    le_ui_element *element = le_ui_element_get(le_ui_event_state.pressed);
     le_entity *entity = le_entity_get(element->entity);
     le_renderable_button_change_state(entity->renderable,
                                       LE_RENDERABLE_BUTTON_STATE_DEFAULT);
@@ -768,7 +771,7 @@ void le_ui_mouse_release(void *ptr, le_data *event_data) {
   le_ui_mouse_handle_hover(mouse_position);
 }
 
-void le_ui_mouse_rrelease(void *ptr, le_data *event_data) {
+void le_ui_mouse_rrelease(__attribute__((unused)) void *ptr, le_data *event_data) {
   Vector2 mouse_position = GetScreenToWorld2D(
       (Vector2){event_data->mouse_position.x, event_data->mouse_position.y},
                                               le_render_manager.window_camera);
@@ -797,7 +800,7 @@ void le_ui_mouse_rrelease(void *ptr, le_data *event_data) {
 
   le_ui_mouse_handle_hover(mouse_position);
 }
-void le_ui_mouse_drag(void *ptr, le_data *event_data) {
+void le_ui_mouse_drag(__attribute__((unused)) void *ptr, le_data *event_data) {
   if (!le_ui_event_state.is_pressed_exists)
     return;
   Vector2 previous_mouse_position;
