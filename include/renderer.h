@@ -271,4 +271,4 @@ void le_render_text_ex(le_renderable_text_ex *text_ex);
 void le_render_button_color(le_renderable_button *button);
 void le_render_button_texture(le_renderable_button *button);
 
-#endif // RENDERER_H
+#endif // LE_RENDERER_H

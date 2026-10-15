@@ -19,4 +19,4 @@ void le_run(void);
 
 void le_shutdown(void);
 
-#endif // LENGINE_H
+#endif // LE_CORE_H

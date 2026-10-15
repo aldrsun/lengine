@@ -33,4 +33,4 @@ le_timer *le_timer_get(le_timer_addr timer_addr);
 
 void le_timer_system_update(float dt);
 
-#endif
+#endif // LE_TIMER_H

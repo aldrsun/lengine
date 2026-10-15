@@ -1,5 +1,5 @@
-#ifndef SCENE_H
-#define SCENE_H
+#ifndef LE_SCENE_H
+#define LE_SCENE_H
 
 #include "address.h"
 #include <stdio.h>
@@ -38,4 +38,4 @@ le_scene *le_scene_get(le_scene_addr scene_addr);
 le_scene *le_scene_get_active(void);
 void le_scene_clear(void);
 
-#endif // SCENE_H
+#endif // LE_SCENE_H

@@ -54,7 +54,8 @@ le_entity_system_create(le_render_system_addr render_system_addr,
 
   size_t new_system_index = le_entity_manager.count;
   le_entity_manager.count++;
-  le_entity_system *entity_system = &le_entity_manager.systems[new_system_index];
+  le_entity_system *entity_system =
+      &le_entity_manager.systems[new_system_index];
   le_entity_system_zero_init(entity_system);
   entity_system->render_system_addr = render_system_addr;
   entity_system->physics_system_addr = physics_system_addr;

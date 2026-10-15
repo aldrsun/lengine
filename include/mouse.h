@@ -1,5 +1,5 @@
-#ifndef MOUSE_H
-#define MOUSE_H
+#ifndef LE_MOUSE_H
+#define LE_MOUSE_H
 
 #include "address.h"
 
@@ -13,4 +13,4 @@ extern le_mouse_events_state le_mouse_events_manager;
 void le_mouse_events_set_system(le_event_system_addr system_addr);
 void le_mouse_events_dispatch(void);
 
-#endif // MOUSE_H
+#endif // LE_MOUSE_H

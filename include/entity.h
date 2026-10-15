@@ -1,5 +1,5 @@
-#ifndef ENTITY_H
-#define ENTITY_H
+#ifndef LE_ENTITY_H
+#define LE_ENTITY_H
 
 #include "physics.h"
 #include "renderer.h"
@@ -73,4 +73,4 @@ le_physics_object *le_entity_get_physics_object(le_entity_addr addr);
 void le_entity_remove(le_entity_addr addr);
 void le_entity_zero_init(le_entity *entity);
 
-#endif // ENTITY_H
+#endif // LE_ENTITY_H

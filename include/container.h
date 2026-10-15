@@ -1,7 +1,6 @@
-#ifndef CONTAINER_H
-#define CONTAINER_H
+#ifndef LE_CONTAINER_H
+#define LE_CONTAINER_H
 
-#ifdef LE_DEBUG
 #define LE_BOUNDS_CHECK(condition, type_name, func_name)                       \
   do {                                                                         \
     if (condition) {                                                           \
@@ -11,6 +10,5 @@
   } while (0)
 #else
 #define LE_BOUNDS_CHECK(condition, type_name, func_name)
-#endif // LE_DEBUG
 
-#endif // CONTAINER_H
+#endif // LE_CONTAINER_H

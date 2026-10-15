@@ -145,8 +145,6 @@ void le_ui_element_move(le_ui_element_addr element_addr, Vector2 displacement);
 le_animation_addr
 le_ui_element_animate(le_ui_element_addr element_addr,
                       le_animation_ui_move_create_data *animation_data);
-void le_ui_element_animation_on_finish(unsigned char *element_addr,
-                                       le_animation_addr animation_addr);
 void le_ui_element_remove(le_ui_element_addr element_addr);
 void le_ui_element_reset(le_ui_element *ui_element);
 void le_ui_element_zero_init(le_ui_element *ui_element);
@@ -193,7 +191,8 @@ typedef struct {
 
 extern le_ui_listeners_data le_ui_listeners;
 
-void le_ui_listeners_register(le_ui_system_addr ui_system_addr, le_event_system_addr event_system);
+void le_ui_listeners_register(le_ui_system_addr ui_system_addr,
+                              le_event_system_addr event_system);
 void le_ui_listeners_remove(void);
 
 void le_ui_mouse_move(void *, le_data *event);
@@ -203,9 +202,11 @@ void le_ui_mouse_release(void *, le_data *event);
 void le_ui_mouse_rrelease(void *, le_data *event);
 void le_ui_mouse_drag(void *, le_data *event);
 
-void le_ui_mouse_handle_hover(le_ui_system_addr ui_system_addr, Vector2 mouse_move);
+void le_ui_mouse_handle_hover(le_ui_system_addr ui_system_addr,
+                              Vector2 mouse_move);
 int le_ui_mouse_is_hovering(Vector2 mouse_position,
                             le_ui_element_addr element_addr);
-void le_ui_mouse_hover_element_get(le_ui_system_addr ui_system_addr, Vector2 mouse_position);
+void le_ui_mouse_hover_element_get(le_ui_system_addr ui_system_addr,
+                                   Vector2 mouse_position);
 
 #endif // LE_UI_H

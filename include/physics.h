@@ -1,5 +1,5 @@
-#ifndef PHYSICS_H
-#define PHYSICS_H
+#ifndef LE_PHYSICS_H
+#define LE_PHYSICS_H
 
 #include <stdlib.h>
 
@@ -69,4 +69,4 @@ void le_physics_object_move(le_physics_object_addr object_addr,
 void le_physics_object_set_size(le_physics_object_addr object_addr,
                                 Vector3 size);
 
-#endif // PHYSICS_H
+#endif // LE_PHYSICS_H

@@ -1,5 +1,5 @@
-#ifndef EVENT_H
-#define EVENT_H
+#ifndef LE_EVENT_H
+#define LE_EVENT_H
 
 #include <stdint.h>
 #include <stdio.h>
@@ -91,6 +91,6 @@ void le_event_listener_zero_init(le_event_listener *listener);
 void le_event_dispatch(le_event_channel_addr channel_addr, le_data *data);
 
 void le_event_system_events_handle(le_event_system_addr system_addr);
-void le_event_all_events_handle(void);
+void le_event_handle_all_events(void);
 
-#endif // EVENT_H
+#endif // LE_EVENT_H

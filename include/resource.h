@@ -1,5 +1,5 @@
-#ifndef RESOURCE_H
-#define RESOURCE_H
+#ifndef LE_RESOURCE_H
+#define LE_RESOURCE_H
 
 #include <raylib.h>
 #include <stdint.h>
@@ -59,4 +59,4 @@ void le_resource_model_reserve(le_resource_system_addr system_addr,
 void le_resource_model_load(le_resource_system_addr system_addr, size_t label,
                             const char *file);
 
-#endif // RESOURCE_H
+#endif // LE_RESOURCE_H
