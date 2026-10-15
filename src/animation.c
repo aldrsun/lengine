@@ -1,11 +1,15 @@
 #include "animation.h"
-#include "lengine.h"
 
 #include <memory.h>
 #include <raylib.h>
 #include <raymath.h>
 #include <string.h>
 #include <time.h>
+
+#include "lmemory.h"
+#include "container.h"
+#include "ui.h"
+#include "entity.h"
 
 le_animation_system_list le_animation_manager = {
     .capacity = 0,

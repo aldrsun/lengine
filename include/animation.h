@@ -2,6 +2,7 @@
 #define LE_ANIMATION_H
 
 #include "address.h"
+
 #include <stdlib.h>
 
 #include <raylib.h>

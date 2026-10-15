@@ -1,10 +1,12 @@
 #include "event.h"
-#include "lengine.h"
 
 #include <raylib.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "lmemory.h"
+#include "container.h"
 
 le_event_system_list le_event_manager = {
     .capacity = 0,

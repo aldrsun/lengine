@@ -1,11 +1,16 @@
 #include "ui.h"
-#include "lengine.h"
 
-#include <raylib.h>
 #include <stdio.h>
 #include <string.h>
 
+#include <raylib.h>
 #include <raymath.h>
+
+#include "lmemory.h"
+#include "entity.h"
+#include "container.h"
+#include "event.h"
+
 // CONTAINER FUNCTIONS
 // {
 le_ui_system_list le_ui_manager;
@@ -138,14 +143,14 @@ le_ui_context_addr le_ui_context_create(le_ui_system_addr system_addr) {
     ui_system->count = 0;
   }
 
-  le_entity_context_addr entity_contex_addr = le_entity_context_create(
+  le_entity_context_addr entity_context_addr = le_entity_context_create(
       ui_system->entity_system_addr, LE_RENDER_CONTEXT_2D);
 
   for (size_t i = 0; i < ui_system->count; i++) {
     if (ui_system->contexts[i].flag_deleted) {
       le_ui_context *context = &ui_system->contexts[i];
       le_ui_context_zero_init(context);
-      context->entity_context_addr = entity_contex_addr;
+      context->entity_context_addr = entity_context_addr;
       addr.context_index = i;
       return addr;
     }
@@ -163,7 +168,7 @@ le_ui_context_addr le_ui_context_create(le_ui_system_addr system_addr) {
 
   le_ui_context *context = &ui_system->contexts[new_context_index];
   le_ui_context_zero_init(context);
-  context->entity_context_addr = entity_contex_addr;
+  context->entity_context_addr = entity_context_addr;
   context->camera_2d = NULL;
   context->render_to_physics_transformation = NULL;
   context->physics_to_render_transformation = NULL;

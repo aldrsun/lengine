@@ -1,14 +1,13 @@
 #include "scene.h"
+
+#include <stdlib.h>
+
 #include "address.h"
 #include "container.h"
-#include "entity.h"
 #include "keyboard.h"
-#include "lerror.h"
 #include "lmemory.h"
 #include "mouse.h"
 #include "ui.h"
-
-#include <stdlib.h>
 
 le_scene_list le_scene_manager = (le_scene_list){
     .count = 0, .capacity = 0, .scenes = NULL, .active_scene_addr = 0};

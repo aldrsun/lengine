@@ -1,6 +1,8 @@
 #ifndef LE_CONTAINER_H
 #define LE_CONTAINER_H
 
+#include "lerror.h"
+
 #define LE_BOUNDS_CHECK(condition, type_name, func_name)                       \
   do {                                                                         \
     if (condition) {                                                           \

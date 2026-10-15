@@ -1,7 +1,8 @@
 #include "mouse.h"
-#include "lengine.h"
-#include "renderer.h"
+
 #include <raylib.h>
+
+#include "event.h"
 
 le_mouse_events_state le_mouse_events_manager;
 

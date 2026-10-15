@@ -1,8 +1,11 @@
 #include "entity.h"
-#include "lengine.h"
 
-#include "renderer.h"
 #include <raymath.h>
+
+#include "container.h"
+#include "lerror.h"
+#include "lmemory.h"
+#include "renderer.h"
 
 // CONTAINER FUNCTIONS
 // {

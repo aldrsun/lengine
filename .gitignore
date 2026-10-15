@@ -3,7 +3,9 @@
 resources
 *.o
 *.a
+*.d
 compile_commands.json
 .cache
 lengine_test
 lengine_test.c
+./build/

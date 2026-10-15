@@ -2,7 +2,6 @@
 #define LE_SCENE_H
 
 #include "address.h"
-#include <stdio.h>
 
 typedef struct {
   void (*update)(void *variable, float dt);

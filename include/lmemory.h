@@ -1,7 +1,7 @@
 #ifndef LMEMORY_H
 #define LMEMORY_H
 
-#include <stdio.h>
+#include <stddef.h>
 
 void *le_malloc(size_t size);
 

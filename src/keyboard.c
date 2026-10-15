@@ -1,7 +1,9 @@
 #include "keyboard.h"
-#include "lengine.h"
 
 #include <raylib.h>
+
+#include "container.h"
+#include "event.h"
 
 le_keyboard_events_state le_keyboard_events_manager;
 
@@ -13,7 +15,7 @@ void le_keyboard_events_set_system(le_event_system_addr system_addr) {
       };
 }
 
-void le_keyboard_bindig_clear_all(void) {
+void le_keyboard_binding_clear_all(void) {
   le_keyboard_events_manager.binding_count = 0;
 }
 
@@ -64,7 +66,7 @@ void le_keyboard_binding_remove(KeyboardKey key,
   le_keyboard_events_manager.binding_count--;
 }
 
-void le_keyboard_events_dispacth(void) {
+void le_keyboard_events_dispatch(void) {
   for (size_t i = 0; i < le_keyboard_events_manager.binding_count; i++) {
     int dispatch = 0;
     switch (le_keyboard_events_manager.bindings[i].key_state) {

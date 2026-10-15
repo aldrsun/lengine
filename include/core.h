@@ -2,7 +2,6 @@
 #define LE_CORE_H
 
 #include "address.h"
-#include "scene.h"
 
 typedef struct {
   int (*function)(void *value);

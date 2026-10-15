@@ -1,12 +1,12 @@
 #ifndef LE_RENDERER_H
 #define LE_RENDERER_H
 
-#include <raylib.h>
 #include <stdint.h>
 #include <stdlib.h>
 
+#include <raylib.h>
+
 #include "address.h"
-#include "animation.h"
 
 #define LE_VIRTUAL_RESOLUTION_WIDTH 1920
 #define LE_VIRTUAL_RESOLUTION_HEIGHT 1080

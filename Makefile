@@ -1,21 +1,22 @@
 SRC_DIRS = src
+BUILD_DIR = build
 
-# Collect all .c files
 C_SRCS = $(shell find $(SRC_DIRS) -type f -name '*.c')
 
-# Convert them to .o objects
-C_OBJS = $(C_SRCS:.c=.o)
+C_OBJS = $(patsubst %.c, $(BUILD_DIR)/%.o, $(C_SRCS))
+DEPS   = $(C_OBJS:.o=.d)
 
-LIB_NAME = liblengine.a
+LIB_NAME = $(BUILD_DIR)/liblengine.a
 
 CC = gcc
 CFLAGS = -Wall -Wextra \
 	 -Wstrict-prototypes \
 	 -Iinclude -g -O3 \
 	 -DLE_DEBUG \
-	 -fno-math-errno -fno-trapping-math
-LDFLAGS = -lraylib -lm
+	 -fno-math-errno -fno-trapping-math \
+         -MMD -MP
 
+LDFLAGS = -lraylib -lm
 
 SANITIZE ?= 0
 ifeq ($(SANITIZE), 1)
@@ -28,19 +29,18 @@ TEST_APP_SRC = lengine_test.c
 TEST_APP_OBJ = $(TEST_APP_SRC:.c=.o)
 TEST_APP_LDFLAGS = -L. -llengine $(LDFLAGS)
 
-all: $(LIB_NAME) #lengine_test
+all: $(LIB_NAME)
 
 $(LIB_NAME): $(C_OBJS)
+	@mkdir -p $(dir $@)
 	ar rcs $@ $(C_OBJS)
 
-lengine_test: $(TEST_APP_OBJ) $(LIB_NAME)
-	$(CC) $(CFLAGS) $(TEST_APP_OBJ) -o $@ $(TEST_APP_LDFLAGS)
-
-%.o: %.c
+$(BUILD_DIR)/%.o: %.c
+	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-run: lengine_test
-	./lengine_test
+-include $(DEPS) $(BUILD_DIR)/$(TEST_APP_SRC:.c=.d)
 
 clean:
-	rm -f $(C_OBJS) $(TEST_APP_OBJ) $(LIB_NAME) lengine_test
+	rm -rf $(BUILD_DIR)
+

@@ -1,9 +1,15 @@
 #include "core.h"
-#include "lengine.h"
+
+#include <raylib.h>
+
 #include "renderer.h"
 #include "scene.h"
 #include "timer.h"
-#include <raylib.h>
+#include "ui.h"
+#include "mouse.h"
+#include "keyboard.h"
+#include "animation.h"
+#include "event.h"
 
 Color le_background_color = LIGHTGRAY;
 Color le_draw_fps_color = GREEN;
@@ -33,7 +39,7 @@ void le_run(void) {
     le_scene *scene = le_scene_get_active();
     le_ui_system_apply_element_remove(scene->ui_system_addr);
     le_mouse_events_dispatch();
-    le_keyboard_events_dispacth();
+    le_keyboard_events_dispatch();
     le_animation_system_update_animations(scene->animation_system_addr, dt);
     le_event_system_events_handle(scene->event_system_addr);
     if (WindowShouldClose()) {

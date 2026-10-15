@@ -1,8 +1,9 @@
 #ifndef LE_TIMER_H
 #define LE_TIMER_H
 
-#include "custom_data.h"
 #include <stdlib.h>
+
+#include "custom_data.h"
 
 typedef size_t le_timer_addr;
 

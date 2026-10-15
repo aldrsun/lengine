@@ -1,8 +1,9 @@
 #ifndef LE_KEYBOARD_H
 #define LE_KEYBOARD_H
 
-#include "address.h"
 #include <raylib.h>
+
+#include "address.h"
 
 #define LE_KEYBOARD_MAX_PRESSED_KEY_RECORD 16
 #define LE_KEYBOARD_MAX_BINDINGS 256
@@ -38,7 +39,7 @@ typedef struct {
 extern le_keyboard_events_state le_keyboard_events_manager;
 
 void le_keyboard_events_set_system(le_event_system_addr system_addr);
-void le_keyboard_bindig_clear_all(void);
+void le_keyboard_binding_clear_all(void);
 
 void le_keyboard_binding_add(KeyboardKey key, le_keyboard_key_state key_state,
                              size_t event_type);
@@ -48,6 +49,6 @@ void le_keyboard_binding_remove(KeyboardKey key,
                                 le_keyboard_key_state key_state,
                                 size_t event_type);
 
-void le_keyboard_events_dispacth(void);
+void le_keyboard_events_dispatch(void);
 
 #endif // LE_KEYBOARD_H

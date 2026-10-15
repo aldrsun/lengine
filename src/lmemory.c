@@ -1,6 +1,8 @@
 #include "lmemory.h"
-#include "lerror.h"
+
 #include <stdlib.h>
+
+#include "lerror.h"
 
 void *le_malloc(size_t size) {
   void *tmp = malloc(size);

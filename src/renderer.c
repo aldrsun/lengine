@@ -1,8 +1,5 @@
 #include "renderer.h"
 
-#include "lengine.h"
-#include "lerror.h"
-
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -10,6 +7,11 @@
 #include <raylib.h>
 #include <raymath.h>
 #include <rlgl.h>
+
+#include "lmemory.h"
+#include "lerror.h"
+#include "container.h"
+#include "resource.h"
 
 // Custom 2D passthrough shader: ignores depth/normals/textures completely
 static const char *line2d_vs =
@@ -992,7 +994,7 @@ void le_renderable_rectangle_v_set_size(__attribute__((unused))
                                         le_renderable_rectangle_v *rectangle_v,
                                         __attribute__((unused)) Vector2 size) {
   le_error_critical(
-      "le_renderable_rectangle_v_set_size did not implemented yet");
+      "le_renderable_rectangle_v_set_size did not implement yet");
 }
 
 void le_renderable_text_set_position(le_renderable_text *text,
@@ -1008,7 +1010,7 @@ void le_renderable_text_move(le_renderable_text *text, Vector2 displacement) {
 void le_renderable_text_set_size(__attribute__((unused))
                                  le_renderable_text *text,
                                  __attribute__((unused)) Vector2 size) {
-  le_error_critical("le_renderable_text_set_size did not implemented yet");
+  le_error_critical("le_renderable_text_set_size did not implement yet");
 }
 
 void le_renderable_button_initialize(le_renderable_button *button) {

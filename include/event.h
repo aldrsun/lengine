@@ -1,7 +1,6 @@
 #ifndef LE_EVENT_H
 #define LE_EVENT_H
 
-#include <stdint.h>
 #include <stdio.h>
 
 #include <raylib.h>

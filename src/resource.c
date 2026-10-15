@@ -1,7 +1,9 @@
 #include "resource.h"
-#include "lengine.h"
 
 #include <raylib.h>
+
+#include "lmemory.h"
+#include "lerror.h"
 
 #define MAX_CODEPOINTS 2048
 

@@ -1,7 +1,8 @@
 #include "file.h"
-#include "lerror.h"
 
 #include <raylib.h>
+
+#include "lerror.h"
 
 void le_fread(void *restrict ptr, size_t size, size_t n,
               FILE *restrict stream) {
