@@ -54,9 +54,9 @@ typedef struct {
 } le_animation_system_list;
 
 extern le_animation_system_list le_animation_manager;
-void le_animation_manager_reset();
+void le_animation_manager_reset(void);
 
-le_animation_system_addr le_animation_system_create();
+le_animation_system_addr le_animation_system_create(void);
 void le_animation_system_remove(le_animation_system_addr system_addr);
 void le_animation_system_reset(le_animation_system *system);
 void le_animation_system_zero_init(le_animation_system *system);

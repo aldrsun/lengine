@@ -9,7 +9,7 @@ void le_mouse_events_set_system(le_event_system_addr system_addr) {
   le_mouse_events_manager.active_system = system_addr;
 }
 
-void le_mouse_events_dispatch() {
+void le_mouse_events_dispatch(void) {
   int mouse_delta_x = GetMouseDelta().x;
   int mouse_delta_y = GetMouseDelta().y;
 

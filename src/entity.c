@@ -8,7 +8,7 @@
 // {
 le_entity_system_list le_entity_manager;
 
-void le_entity_manager_reset() {
+void le_entity_manager_reset(void) {
   if (le_entity_manager.systems) {
     for (size_t sindex = 0; sindex < le_entity_manager.count; sindex++) {
       le_entity_system_reset(&le_entity_manager.systems[sindex]);
@@ -47,14 +47,15 @@ void le_entity_manager_set_active_physics_system(
   le_entity_manager.active_physics_system = physics_system_addr;
 }
 
-void le_entity_manager_zero_init() {
+void le_entity_manager_zero_init(void) {
   le_entity_manager = (le_entity_system_list){
       .capacity = 0,
       .count = 0,
       .systems = 0,
   };
 }
-le_entity_system_addr le_entity_system_create() {
+
+le_entity_system_addr le_entity_system_create(void) {
   if (!le_entity_manager.systems) {
     le_entity_manager.systems =
         (le_entity_system *)le_malloc(sizeof(le_entity_system) * 1);

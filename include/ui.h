@@ -111,14 +111,14 @@ typedef struct {
 
 extern le_ui_system_list le_ui_manager;
 
-void le_ui_manager_reset();
+void le_ui_manager_reset(void);
 void le_ui_manager_set_active_system(le_ui_system_addr system_addr);
 void le_ui_manager_set_active_entity_system(
     le_entity_system_addr entity_system_addr);
 void le_ui_manager_set_active_animation_system(
     le_animation_system_addr animation_system_addr);
 
-le_ui_system_addr le_ui_system_create();
+le_ui_system_addr le_ui_system_create(void);
 void le_ui_system_remove(le_ui_system_addr system_addr);
 void le_ui_system_reset(le_ui_system *system);
 void le_ui_system_zero_init(le_ui_system *system);
@@ -195,7 +195,7 @@ typedef struct {
 extern le_ui_listeners_data le_ui_listeners;
 
 void le_ui_listeners_register(le_event_system_addr event_system);
-void le_ui_listeners_remove();
+void le_ui_listeners_remove(void);
 
 void le_ui_mouse_move(void *, le_data *event);
 void le_ui_mouse_press(void *, le_data *event);

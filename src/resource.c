@@ -7,7 +7,7 @@
 
 le_resource_system_list le_resource_manager;
 
-void le_resource_manager_reset() {
+void le_resource_manager_reset(void) {
   if (le_resource_manager.systems) {
     for (size_t i = 0; i < le_resource_manager.count; i++) {
       le_resource_system_free(i);
@@ -20,7 +20,7 @@ void le_resource_manager_reset() {
   le_resource_manager.count = 0;
 }
 
-le_resource_system_addr le_resource_system_create() {
+le_resource_system_addr le_resource_system_create(void) {
   if (!le_resource_manager.systems) {
     le_resource_manager_reset();
   }

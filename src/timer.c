@@ -27,7 +27,7 @@ le_timer_addr le_timer_create(void (*function)(le_data *data),
   return timer_addr;
 }
 
-void le_timer_system_initialize() {
+void le_timer_system_initialize(void) {
   le_timer_manager.count = 0;
   le_timer_manager.timers = (le_timer *)le_malloc(sizeof(le_timer) * 1);
   le_timer_manager.capacity = 1;

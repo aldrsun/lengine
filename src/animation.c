@@ -13,7 +13,7 @@ le_animation_system_list le_animation_manager = {
     .systems = NULL,
 };
 
-void le_animation_manager_reset() {
+void le_animation_manager_reset(void) {
   if (le_animation_manager.systems) {
     for (size_t sindex = 0; sindex < le_animation_manager.count; sindex++) {
       le_animation_system_reset(&le_animation_manager.systems[sindex]);
@@ -23,7 +23,7 @@ void le_animation_manager_reset() {
   }
 }
 
-void le_animation_manager_zero_init() {
+void le_animation_manager_zero_init(void) {
   le_animation_manager = (le_animation_system_list){
       .capacity = 0,
       .count = 0,
@@ -31,7 +31,7 @@ void le_animation_manager_zero_init() {
   };
 }
 
-le_animation_system_addr le_animation_system_create() {
+le_animation_system_addr le_animation_system_create(void) {
   if (!le_animation_manager.systems) {
     le_animation_manager.systems =
         (le_animation_system *)le_malloc(sizeof(le_animation_system) * 1);

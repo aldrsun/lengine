@@ -191,7 +191,7 @@ typedef struct {
 } le_render_system_list;
 
 extern le_render_system_list le_render_manager;
-void le_render_manager_reset();
+void le_render_manager_reset(void);
 void le_render_manager_set_resource_system(
     le_resource_system_addr resource_system_addr);
 void le_render_manager_set_virtual_resolution(size_t width, size_t height);
@@ -199,7 +199,7 @@ void le_render_manager_apply_window_size(Vector2 window_size);
 void le_render_manager_set_window_size(Vector2 window_size);
 void le_render_manager_set_active_context(le_render_context_addr context_addr);
 
-le_render_system_addr le_render_system_create();
+le_render_system_addr le_render_system_create(void);
 void le_render_system_remove(le_render_system_addr system_index);
 void le_render_system_reset(le_render_system *system);
 void le_render_system_zero_init(le_render_system *system);
@@ -219,7 +219,7 @@ void le_renderable_reserve(le_render_context_addr context_addr, size_t count);
 le_renderable_addr le_renderable_create(le_render_context_addr context_addr);
 le_renderable_addr *
 le_renderable_create_bulk(le_render_context_addr context_addr, size_t count);
-le_renderable_addr le_renderable_create_active_context();
+le_renderable_addr le_renderable_create_active_context(void);
 le_renderable *le_renderable_get(le_renderable_addr addr);
 void le_renderable_remove(le_renderable_addr addr);
 void le_renderable_remove_ptr(le_renderable *renderable);

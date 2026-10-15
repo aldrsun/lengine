@@ -44,14 +44,14 @@ typedef struct {
 
 extern le_entity_system_list le_entity_manager;
 
-void le_entity_manager_reset();
+void le_entity_manager_reset(void);
 void le_entity_manager_set_active_context(le_entity_context_addr context_addr);
 void le_entity_manager_set_active_render_system(
     le_render_system_addr render_system_addr);
 void le_entity_manager_set_active_physics_system(
     le_physics_system_addr physics_system_addr);
 
-le_entity_system_addr le_entity_system_create();
+le_entity_system_addr le_entity_system_create(void);
 void le_entity_system_remove(le_entity_system_addr system_index);
 void le_entity_system_reset(le_entity_system *system);
 void le_entity_system_zero_init(le_entity_system *system);

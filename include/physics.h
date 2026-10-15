@@ -40,9 +40,9 @@ typedef struct {
 
 extern le_physics_system_list le_physics_manager;
 
-void le_physics_manager_reset();
+void le_physics_manager_reset(void);
 
-le_physics_system_addr le_physics_system_create();
+le_physics_system_addr le_physics_system_create(void);
 void le_physics_system_remove(le_physics_system_addr system_addr);
 void le_physics_system_reset(le_physics_system *system);
 void le_physics_system_zero_init(le_physics_system *system);
@@ -57,7 +57,7 @@ void le_physics_context_zero_init(le_physics_context *context);
 
 le_physics_object_addr
 le_physics_object_create(le_physics_context_addr context_addr);
-le_physics_object_addr le_physics_object_create_active_context();
+le_physics_object_addr le_physics_object_create_active_context(void);
 le_physics_object *le_physics_object_get(le_physics_object_addr object_addr);
 void le_physics_object_remove(le_physics_object_addr object_addr);
 // void le_physics_object_reset(le_physics_object *object); // NOTHING TO FREE

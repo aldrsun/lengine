@@ -12,9 +12,7 @@ le_event_system_list le_event_manager = {
     .systems = NULL,
 };
 
-void le_event_update() {}
-
-void le_event_manager_reset() {
+void le_event_manager_reset(void) {
   if (le_event_manager.systems) {
     for (size_t i = 0; i < le_event_manager.count; i++) {
       le_event_system_reset(&le_event_manager.systems[i]);
@@ -25,7 +23,7 @@ void le_event_manager_reset() {
   le_event_manager_zero_init();
 }
 
-void le_event_manager_zero_init() {
+void le_event_manager_zero_init(void) {
   le_event_manager = (le_event_system_list){
       .capacity = 0,
       .count = 0,
@@ -33,7 +31,7 @@ void le_event_manager_zero_init() {
   };
 }
 
-le_event_system_addr le_event_system_create() {
+le_event_system_addr le_event_system_create(void) {
   if (!le_event_manager.systems) {
     le_event_manager.systems =
         (le_event_system *)le_malloc(sizeof(le_event_system) * 1);
@@ -195,7 +193,7 @@ void le_event_system_events_handle(le_event_system_addr system_addr) {
   sys->event_queue_count = 0;
 }
 
-void le_event_handle_all_events() {
+void le_event_handle_all_events(void) {
   for (size_t sindex = 0; sindex < le_event_manager.count; sindex++) {
     le_event_system_events_handle(sindex);
   }

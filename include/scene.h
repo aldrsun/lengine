@@ -35,7 +35,7 @@ le_scene_addr le_scene_create(void (*update)(void *variable, float dt),
                               le_physics_system_addr physics_system_addr);
 void le_scene_make_active(le_scene_addr le_scene_id);
 le_scene *le_scene_get(le_scene_addr scene_addr);
-le_scene *le_scene_get_active();
-void le_scene_clear();
+le_scene *le_scene_get_active(void);
+void le_scene_clear(void);
 
 #endif // SCENE_H

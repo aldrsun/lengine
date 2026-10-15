@@ -77,8 +77,8 @@ le_scene *le_scene_get(le_scene_addr scene_addr) {
   return &le_scene_manager.scenes[scene_addr];
 }
 
-le_scene *le_scene_get_active() {
+le_scene *le_scene_get_active(void) {
   return &le_scene_manager.scenes[le_scene_manager.active_scene_addr];
 }
 
-void le_scene_clear() { free(le_scene_manager.scenes); }
+void le_scene_clear(void) { free(le_scene_manager.scenes); }

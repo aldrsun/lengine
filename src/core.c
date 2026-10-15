@@ -27,12 +27,11 @@ void le_initialize(int width, int height, const char *title,
   InitWindow(width, height, title);
 }
 
-void le_run() {
+void le_run(void) {
   while (1) {
     float dt = GetFrameTime();
     le_scene *scene = le_scene_get_active();
     le_ui_system_apply_element_remove(scene->ui_system_addr);
-    le_event_update();
     le_mouse_events_dispatch();
     le_keyboard_events_dispacth();
     le_animation_system_update_animations(scene->animation_system_addr, dt);
@@ -74,7 +73,7 @@ void le_run() {
   le_shutdown();
 }
 
-void le_shutdown() {
+void le_shutdown(void) {
   TraceLog(LOG_DEBUG, "le_shutdown() called");
   if (shutdown_function.function) {
     int shutdown_function_error =

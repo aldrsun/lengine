@@ -41,9 +41,9 @@ typedef struct {
 
 extern le_resource_system_list le_resource_manager;
 
-void le_resource_manager_reset();
+void le_resource_manager_reset(void);
 
-le_resource_system_addr le_resource_system_create();
+le_resource_system_addr le_resource_system_create(void);
 void le_resource_system_free(le_resource_system_addr system_addr);
 
 void le_resource_texture_reserve(le_resource_system_addr system_addr,

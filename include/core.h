@@ -15,8 +15,8 @@ void le_color_set_draw_fps(Color color);
 void le_initialize(int width, int height, const char *title,
                    le_scene_addr scene_addr,
                    custom_shutdown_function *function);
-void le_run();
+void le_run(void);
 
-void le_shutdown();
+void le_shutdown(void);
 
 #endif // LENGINE_H

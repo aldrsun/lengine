@@ -328,7 +328,7 @@ le_render_system_list le_render_manager = (le_render_system_list){
         },
 };
 
-void le_render_manager_reset() {
+void le_render_manager_reset(void) {
   if (le_render_manager.systems) {
     for (size_t sindex = 0; sindex < le_render_manager.count; sindex++) {
       le_render_system_reset(&le_render_manager.systems[sindex]);
@@ -394,14 +394,14 @@ void le_render_manager_set_active_context(le_render_context_addr context_addr) {
   le_render_manager.active_context = context_addr;
 }
 
-void le_render_manager_zero_init() {
+void le_render_manager_zero_init(void) {
   le_render_manager = (le_render_system_list){
       .capacity = 0,
       .count = 0,
       .systems = 0,
   };
 }
-le_render_system_addr le_render_system_create() {
+le_render_system_addr le_render_system_create(void) {
   size_t new_system_index;
   int created = 0;
   if (!le_render_manager.systems) {
@@ -765,32 +765,6 @@ le_renderable_addr le_renderable_create(le_render_context_addr context_addr) {
       &context->renderables[renderable_addr.renderable_index];
   le_renderable_zero_init(renderable);
 
-  /*
-    if (context->transforms_capacity <= context->count_alive) {
-    if (context->transforms_capacity == 0) {
-      context->transforms = (Matrix *)le_malloc(sizeof(Matrix) * 1);
-      context->transform_renderable_index =
-          (size_t *)le_malloc(sizeof(size_t) * 1);
-      context->transforms_capacity = 1;
-    } else {
-      size_t new_transform_capacity = context->transforms_capacity * 2;
-      context->transforms = (Matrix *)le_realloc(
-          context->transforms, sizeof(Matrix) * new_transform_capacity);
-      context->transform_renderable_index =
-          (size_t *)le_realloc(context->transform_renderable_index,
-                               sizeof(size_t) * new_transform_capacity);
-      context->transforms_capacity = new_transform_capacity;
-    }
-  }
-  renderable->transform_addr = (le_renderable_transform_addr){
-      .context_addr = context_addr,
-      .transform_index = context->count_alive,
-  };
-  context->transform_renderable_index[context->count_alive] =
-      renderable_addr.renderable_index;
-  context->transforms[context->count_alive] = MatrixIdentity();
-  context->count_alive++;
-  */
   return renderable_addr;
 }
 
@@ -867,7 +841,7 @@ le_renderable_create_bulk(le_render_context_addr context_addr, size_t count) {
   return renderable_addrs;
 }
 
-le_renderable_addr le_renderable_create_active_context() {
+le_renderable_addr le_renderable_create_active_context(void) {
   return le_renderable_create(le_render_manager.active_context);
 }
 
@@ -1096,189 +1070,6 @@ void le_renderable_button_set_size(le_renderable_button *button, Vector2 size) {
   button->size = size;
 }
 
-/*
-void le_renderable_mesh_tree_set_position(le_renderable_addr mesh_node_addr,
-                                          Vector3 position,
-                                          le_animation *owner_animation) {
-  le_renderable *renderable = le_renderable_get(mesh_node_addr);
-  le_render_context *context = le_render_context_get(
-      (le_render_context_addr){.system_index = mesh_node_addr.system_index,
-                               .context_index = mesh_node_addr.context_index});
-  le_renderable_mesh_node *node =
-      (le_renderable_mesh_node *)&renderable->mesh_node;
-  Vector3 move = (Vector3){
-      position.x - node->pivot.x,
-      position.y - node->pivot.y,
-      position.z - node->pivot.z,
-  };
-
-  node->pivot.x = position.x;
-  node->pivot.y = position.y;
-  node->pivot.z = position.z;
-
-  Matrix *transform =
-      &context->transforms[renderable->transform_addr.transform_index];
-  Matrix translate_matrix = MatrixTranslate(move.x, move.y, move.z);
-  *transform = MatrixMultiply(*transform, translate_matrix);
-
-  for (size_t i = 0; i < renderable->mesh_node.animation_count; i++) {
-    le_animation *animation =
-        le_animation_get(renderable->mesh_node.animations[i]);
-    if (animation == owner_animation)
-      continue;
-    if (animation->type == LE_ANIMATION_MESH_MOVE) {
-      // animation->mesh_move.final_position =
-      // Vector3Transform(animation->mesh_move.final_position,
-      // translate_matrix);
-    }
-  }
-  for (size_t i = 0; i < node->next_nodes.next_mesh_count; i++) {
-    le_renderable *next_node_renderable =
-        le_renderable_get(node->next_nodes.next_mesh[i]);
-    le_renderable_mesh_node *next_node =
-        (le_renderable_mesh_node *)&next_node_renderable->mesh_node;
-    le_renderable_mesh_tree_set_position(next_node->renderable_addr,
-                                         (Vector3){
-                                             move.x + next_node->pivot.x,
-                                             move.y + next_node->pivot.y,
-                                             move.z + next_node->pivot.z,
-                                         },
-                                         NULL);
-  }
-}
-
-void le_renderable_mesh_tree_move(le_renderable_addr mesh_node_addr,
-                                  Vector3 move, le_animation *owner_animation) {
-  le_renderable *renderable = le_renderable_get(mesh_node_addr);
-  le_render_context *context = le_render_context_get(
-      (le_render_context_addr){.system_index = mesh_node_addr.system_index,
-                               .context_index = mesh_node_addr.context_index});
-
-  le_renderable_mesh_node *node =
-      (le_renderable_mesh_node *)&renderable->mesh_node;
-  Vector3 move_scaled = (Vector3){
-      move.x / node->scale.x, move.y / node->scale.y, move.z / node->scale.z};
-
-  Matrix *transform =
-      &context->transforms[renderable->transform_addr.transform_index];
-  transform->m12 += move_scaled.x;
-  transform->m13 += move_scaled.y;
-  transform->m14 += move_scaled.z;
-
-  node->position.x += move_scaled.x;
-  node->position.y += move_scaled.y;
-  node->position.z += move_scaled.z;
-
-  for (size_t i = 0; i < renderable->mesh_node.animation_count; i++) {
-    le_animation *animation =
-        le_animation_get(renderable->mesh_node.animations[i]);
-    if (animation == owner_animation)
-      continue;
-    if (animation->type == LE_ANIMATION_MESH_MOVE) {
-      animation->mesh_move.final_position.x += move_scaled.x;
-      animation->mesh_move.final_position.y += move_scaled.y;
-      animation->mesh_move.final_position.z += move_scaled.z;
-    }
-    // TODO : CONSIDER ROTATION TOO
-  }
-
-  for (size_t i = 0; i < node->next_nodes.next_mesh_count; i++) {
-    le_renderable_mesh_tree_move(node->next_nodes.next_mesh[i], move, NULL);
-  }
-}
-*/
-/*
-void le_renderable_mesh_tree_move(le_renderable_addr mesh_node_addr, Vector3
-move, le_animation *owner_animation) { le_renderable *renderable =
-le_renderable_get(mesh_node_addr); le_render_context *context =
-le_render_context_get((le_render_context_addr) { .system_index =
-mesh_node_addr.system_index, .context_index = mesh_node_addr.context_index
-    });
-  le_renderable_mesh_node *node =
-(le_renderable_mesh_node*)&renderable->mesh_node; Vector3 move_scaled =
-(Vector3) { move.x / node->scale.x, move.y / node->scale.y, move.z /
-node->scale.z }; Matrix *transform =
-&context->transforms[renderable->transform_addr.transform_index]; Matrix
-translate_matrix = MatrixTranslate(move_scaled.x, move_scaled.y, move_scaled.z);
-
-  for (size_t i = 0; i < renderable->mesh_node.animation_count; i ++) {
-    le_animation *animation =
-le_animation_get(renderable->mesh_node.animations[i]); if (animation ==
-owner_animation) continue; animation->mesh_move.final_position =
-Vector3Transform(animation->mesh_move.final_position, translate_matrix);
-  }
-
-  *transform = MatrixMultiply(*transform, translate_matrix);
-  node->pivot = Vector3Transform(node->pivot_initial, *transform);
-  for (size_t i = 0; i < node->next_nodes.next_mesh_count; i ++) {
-    le_renderable_mesh_tree_move(node->next_nodes.next_mesh[i], move, NULL);
-  }
-}
-*/
-/*
-void le_renderable_mesh_tree_rotate(le_renderable_addr mesh_node_addr,
-                                    Vector2 rotation,
-                                    le_animation *owner_animation) {
-  le_renderable *renderable = le_renderable_get(mesh_node_addr);
-  le_render_context *context = le_render_context_get(
-      (le_render_context_addr){.system_index = mesh_node_addr.system_index,
-                               .context_index = mesh_node_addr.context_index});
-  le_renderable_mesh_node *node =
-      (le_renderable_mesh_node *)&renderable->mesh_node;
-  node->rotation.x += rotation.x;
-  node->rotation.y += rotation.y;
-  Matrix *transform =
-      &context->transforms[renderable->transform_addr.transform_index];
-  *transform = MatrixTranslate(-node->pivot.x, -node->pivot.y, -node->pivot.z);
-  *transform = RotatePitch(*transform, node->rotation.x);
-  *transform = RotateYaw(*transform, node->rotation.y);
-  *transform = MatrixMultiply(
-      *transform, MatrixTranslate(node->position.x + node->pivot.x,
-                                  node->position.y + node->pivot.y,
-                                  node->position.z + node->pivot.z));
-
-  for (size_t i = 0; i < renderable->mesh_node.animation_count; i++) {
-    le_animation *animation =
-        le_animation_get(renderable->mesh_node.animations[i]);
-    if (animation == owner_animation)
-      continue;
-    if (animation->type == LE_ANIMATION_MESH_MOVE) {
-      continue; // TODO : HANDLE MULTIPLE ANIMATIONS
-    }
-  }
-
-  for (size_t i = 0; i < node->next_nodes.next_mesh_count; i++) {
-    le_renderable_mesh_tree_rotate(node->next_nodes.next_mesh[i], rotation,
-                                   NULL);
-  }
-}
-
-void le_renderable_mesh_tree_scale(le_renderable_addr mesh_node_addr,
-                                   Vector3 pivot, float scale) {
-  le_renderable *renderable = le_renderable_get(mesh_node_addr);
-  le_render_context *context = le_render_context_get(
-      (le_render_context_addr){.system_index = mesh_node_addr.system_index,
-                               .context_index = mesh_node_addr.context_index});
-
-  le_renderable_mesh_node *node =
-      (le_renderable_mesh_node *)&renderable->mesh_node;
-  node->scale = (Vector3){node->scale.x * scale, node->scale.y * scale,
-                          node->scale.z * scale};
-  Matrix *transform =
-      &context->transforms[renderable->transform_addr.transform_index];
-
-  *transform = MatrixMultiply(
-      MatrixMultiply(
-          MatrixMultiply(*transform,
-                         MatrixTranslate(-pivot.x, -pivot.y, -pivot.z)),
-          MatrixScale(scale, scale, scale)),
-      MatrixTranslate(pivot.x, pivot.y, pivot.z));
-  node->pivot = Vector3Transform(pivot, *transform);
-  for (size_t i = 0; i < node->next_nodes.next_mesh_count; i++) {
-    le_renderable_mesh_tree_scale(node->next_nodes.next_mesh[i], pivot, scale);
-  }
-}
-*/
 void le_renderable_button_change_state(
     le_renderable_addr renderable_addr,
     le_renderable_button_state button_state) {
@@ -1325,18 +1116,7 @@ void le_render_system_render(le_render_system_addr system_addr) {
 #endif // LE_DEBUG
 
   le_render_system *system = &le_render_manager.systems[system_addr];
-  /*
-    BeginMode3D(system->camera3d);
-  for (size_t i = 0; i < system->count; i++) {
-    le_render_context *context = &system->render_context[i];
-    if (!context->flag_deleted && context->flag_render) {
-      if (context->type != LE_RENDER_CONTEXT_3D_MESH)
-        continue;
-      le_render_context_render(context);
-    }
-  }
-  EndMode3D();
-*/
+
   rlDisableDepthTest();
   rlDisableDepthMask();
   rlDisableBackfaceCulling();
@@ -1498,19 +1278,3 @@ void le_render_button_texture(le_renderable_button *button) {
       (Vector2){0.0f, 0.0f}, 0.0f,
       ((le_renderable_button_render_type_texture *)button->render_data)->tint);
 }
-/*
-void le_render_mesh_context(le_render_context *context) {
-  DrawMeshInstanced(context->mesh, context->material, context->transforms,
-                    context->count_alive);
-  // TODO : JUST FOR TEST!!
-  for (size_t i = 0; i < context->count; i++) {
-    le_renderable *renderable = &context->renderables[i];
-    if (renderable->flag_deleted)
-      continue;
-    DrawSphere(renderable->mesh_node.position, 0.25f, RED);
-    DrawSphere(
-        Vector3Add(renderable->mesh_node.position, renderable->mesh_node.pivot),
-        0.25f, GREEN);
-  }
-}
-*/

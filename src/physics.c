@@ -5,7 +5,7 @@
 // {
 le_physics_system_list le_physics_manager;
 
-void le_physics_manager_reset() {
+void le_physics_manager_reset(void) {
   if (le_physics_manager.systems) {
     for (size_t sindex = 0; sindex < le_physics_manager.count; sindex++) {
       le_physics_system_reset(&le_physics_manager.systems[sindex]);
@@ -27,7 +27,7 @@ void le_physics_manager_set_active_context(
   le_physics_manager.active_context = context_addr;
 }
 
-le_physics_system_addr le_physics_system_create() {
+le_physics_system_addr le_physics_system_create(void) {
   if (!le_physics_manager.systems) {
     le_physics_manager.systems =
         (le_physics_system *)le_malloc(sizeof(le_physics_system) * 1);
@@ -246,7 +246,7 @@ le_physics_object_create(le_physics_context_addr context_addr) {
   return object_addr;
 }
 
-le_physics_object_addr le_physics_object_create_active_context() {
+le_physics_object_addr le_physics_object_create_active_context(void) {
   return le_physics_object_create(le_physics_manager.active_context);
 }
 

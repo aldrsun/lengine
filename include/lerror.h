@@ -3,9 +3,9 @@
 
 #include <stdlib.h>
 
-#define LE_DECLARE_CRITICAL_ERROR_FUNC(name) void name()
+#define LE_DECLARE_CRITICAL_ERROR_FUNC(name) void name(void)
 #define LE_DEFINE_CRITICAL_ERROR_FUNC(name, message)                           \
-  void name() {                                                                \
+  void name(void) {                                                            \
     TraceLog(LOG_ERROR, "%s", #message);                                       \
     abort();                                                                   \
   }
@@ -18,9 +18,9 @@
     abort();                                                                   \
   }
 
-#define LE_DECLARE_ERROR_FUNC(name) void name()
+#define LE_DECLARE_ERROR_FUNC(name) void name(void)
 #define LE_DEFINE_ERROR_FUNC(name, message)                                    \
-  void name() { TraceLog(LOG_ERROR, "%s", #message); }
+  void name(void) { TraceLog(LOG_ERROR, "%s", #message); }
 
 #define LE_DECLARE_ERROR_FUNC_CUSTOM_MESSAGE(name) void name(const char *msg)
 #define LE_DEFINE_ERROR_FUNC_CUSTOM_MESSAGE(name, msg_sfx)                     \

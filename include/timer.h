@@ -24,7 +24,7 @@ typedef struct {
 
 extern le_timer_system le_timer_manager;
 
-void le_timer_system_initialize();
+void le_timer_system_initialize(void);
 
 le_timer_addr le_timer_create(void (*function)(le_data *data),
                               le_data *callback_data);

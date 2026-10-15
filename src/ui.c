@@ -10,7 +10,7 @@
 // {
 le_ui_system_list le_ui_manager;
 
-void le_ui_manager_reset() {
+void le_ui_manager_reset(void) {
   if (le_ui_manager.systems) {
     for (size_t sindex = 0; sindex < le_ui_manager.count; sindex++) {
       le_ui_system_reset(&le_ui_manager.systems[sindex]);
@@ -46,14 +46,14 @@ void le_ui_manager_set_active_animation_system(
   le_ui_manager.active_animation_system = animation_system_addr;
 }
 
-void le_ui_manager_zero_init() {
+void le_ui_manager_zero_init(void) {
   le_ui_manager = (le_ui_system_list){
       .capacity = 0,
       .count = 0,
       .systems = 0,
   };
 }
-le_ui_system_addr le_ui_system_create() {
+le_ui_system_addr le_ui_system_create(void) {
   if (!le_ui_manager.systems) {
     le_ui_manager.systems = (le_ui_system *)le_malloc(sizeof(le_ui_system) * 1);
     le_ui_system_zero_init(&le_ui_manager.systems[0]);
@@ -693,7 +693,7 @@ void le_ui_listeners_register(le_event_system_addr event_system) {
   };
 }
 
-void le_ui_listeners_remove() {
+void le_ui_listeners_remove(void) {
   le_event_listener_remove(le_ui_listeners.le_ui_mouse_move_listener);
   le_event_listener_remove(le_ui_listeners.le_ui_mouse_press_listener);
   le_event_listener_remove(le_ui_listeners.le_ui_mouse_rpress_listener);

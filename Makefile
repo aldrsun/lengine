@@ -10,6 +10,7 @@ LIB_NAME = liblengine.a
 
 CC = gcc
 CFLAGS = -Wall -Wextra \
+	 -Wstrict-prototypes \
 	 -Iinclude -g -O3 \
 	 -DLE_DEBUG \
 	 -fno-math-errno -fno-trapping-math

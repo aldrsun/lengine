@@ -73,12 +73,10 @@ typedef struct {
 
 extern le_event_system_list le_event_manager;
 
-void le_event_update();
+void le_event_manager_reset(void);
+void le_event_manager_zero_init(void);
 
-void le_event_manager_reset();
-void le_event_manager_zero_init();
-
-le_event_system_addr le_event_system_create();
+le_event_system_addr le_event_system_create(void);
 void le_event_system_remove(le_event_system_addr system_addr);
 void le_event_system_reset(le_event_system *system);
 void le_event_system_zero_init(le_event_system *system);
@@ -93,6 +91,6 @@ void le_event_listener_zero_init(le_event_listener *listener);
 void le_event_dispatch(le_event_channel_addr channel_addr, le_data *data);
 
 void le_event_system_events_handle(le_event_system_addr system_addr);
-void le_event_all_events_handle();
+void le_event_all_events_handle(void);
 
 #endif // EVENT_H
