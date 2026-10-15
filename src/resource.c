@@ -67,7 +67,7 @@ void le_resource_system_free(le_resource_system_addr system_addr) {
   if (system->model_list.models) {
     free(system->model_list.models);
   }
-  for (size_t i = 0; system->font_list.count; i ++) {
+  for (size_t i = 0; i < system->font_list.count; i ++) {
     UnloadFont(system->font_list.fonts[i].font);
   }
   if (system->font_list.fonts) {
