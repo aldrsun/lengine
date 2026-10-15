@@ -227,6 +227,7 @@ le_animation_addr le_animation_create_ui_move(le_animation_system_addr system_ad
 
   le_animation *animation = le_animation_get(addr);
   *animation = (le_animation) {
+    .addr = animation->addr,
     .type = LE_ANIMATION_UI,
     .delay = animation_data->delay,
     .duration_left = animation_data->duration,
