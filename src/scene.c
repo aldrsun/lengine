@@ -60,14 +60,8 @@ void le_scene_make_active(le_scene_addr scene_addr) {
   if (le_ui_listeners.flag_listeners_registered) {
     le_ui_listeners_remove();
   }
-  le_ui_listeners_register(scene->event_system_addr);
+  le_ui_listeners_register(scene->ui_system_addr, scene->event_system_addr);
   le_keyboard_events_set_system(scene->event_system_addr);
-
-  le_ui_manager_set_active_system(scene->ui_system_addr);
-  le_ui_manager_set_active_animation_system(scene->animation_system_addr);
-  le_ui_manager_set_active_entity_system(scene->entity_system_addr);
-  le_entity_manager_set_active_render_system(scene->render_system_addr);
-  le_entity_manager_set_active_physics_system(scene->physics_system_addr);
 }
 
 le_scene *le_scene_get(le_scene_addr scene_addr) {

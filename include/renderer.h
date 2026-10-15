@@ -181,7 +181,6 @@ typedef struct {
 typedef struct {
   size_t count;
   size_t capacity;
-  le_render_context_addr active_context;
   le_resource_system_addr resource_system_addr;
   le_render_system *systems;
   Vector2 window_size;

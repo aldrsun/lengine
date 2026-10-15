@@ -18,35 +18,6 @@ void le_entity_manager_reset(void) {
   }
 }
 
-void le_entity_manager_set_active_context(le_entity_context_addr context_addr) {
-#ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_entity_manager.count <= context_addr.system_index,
-                  "entity_system", "entity_manager_set_active_context");
-  LE_BOUNDS_CHECK(le_entity_manager.systems[context_addr.system_index].count <=
-                      context_addr.context_index,
-                  "entity_context", "entity_manager_set_active_context");
-#endif // LE_DEBUG
-  le_entity_manager.active_context = context_addr;
-}
-
-void le_entity_manager_set_active_render_system(
-    le_render_system_addr render_system_addr) {
-#ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_render_manager.count <= render_system_addr,
-                  "render_system", "entity_manager_set_active_render_system");
-#endif
-  le_entity_manager.active_render_system = render_system_addr;
-}
-
-void le_entity_manager_set_active_physics_system(
-    le_physics_system_addr physics_system_addr) {
-#ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_physics_manager.count <= physics_system_addr,
-                  "physics_system", "entity_manager_set_active_physics_system");
-#endif
-  le_entity_manager.active_physics_system = physics_system_addr;
-}
-
 void le_entity_manager_zero_init(void) {
   le_entity_manager = (le_entity_system_list){
       .capacity = 0,
@@ -55,7 +26,9 @@ void le_entity_manager_zero_init(void) {
   };
 }
 
-le_entity_system_addr le_entity_system_create(void) {
+le_entity_system_addr
+le_entity_system_create(le_render_system_addr render_system_addr,
+                        le_physics_system_addr physics_system_addr) {
   if (!le_entity_manager.systems) {
     le_entity_manager.systems =
         (le_entity_system *)le_malloc(sizeof(le_entity_system) * 1);
@@ -81,7 +54,10 @@ le_entity_system_addr le_entity_system_create(void) {
 
   size_t new_system_index = le_entity_manager.count;
   le_entity_manager.count++;
-  le_entity_system_zero_init(&le_entity_manager.systems[new_system_index]);
+  le_entity_system *entity_system = &le_entity_manager.systems[new_system_index];
+  le_entity_system_zero_init(entity_system);
+  entity_system->render_system_addr = render_system_addr;
+  entity_system->physics_system_addr = physics_system_addr;
 
   return new_system_index;
 }
@@ -144,9 +120,9 @@ le_entity_context_create(le_entity_system_addr system_addr,
   }
 
   le_render_context_addr render_context = le_render_context_create(
-      le_entity_manager.active_render_system, render_context_type);
+      entity_system->render_system_addr, render_context_type);
   le_physics_context_addr physics_context =
-      le_physics_context_create(le_entity_manager.active_physics_system);
+      le_physics_context_create(entity_system->physics_system_addr);
 
   for (size_t i = 0; i < entity_system->count; i++) {
     if (entity_system->contexts[i].flag_deleted) {
@@ -197,7 +173,6 @@ void le_entity_context_make_active(le_entity_context_addr context_addr) {
     le_error_critical("cant make deleted entity context active");
   }
   le_render_context_make_active(context->render_context);
-  le_physics_context_make_active(context->physics_context);
 }
 
 void le_entity_context_make_deactive(le_entity_context_addr context_addr) {
@@ -206,7 +181,6 @@ void le_entity_context_make_deactive(le_entity_context_addr context_addr) {
     le_error_critical("cant make deleted entity context deactive");
   }
   le_render_context_make_deactive(context->render_context);
-  le_physics_context_make_deactive(context->physics_context);
 }
 
 void le_entity_context_remove(le_entity_context_addr context_addr) {

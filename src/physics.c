@@ -136,14 +136,6 @@ le_physics_context_create(le_physics_system_addr system_addr) {
   return addr;
 }
 
-void le_physics_context_make_active(le_physics_context_addr context_addr) {
-  return;
-}
-
-void le_physics_context_make_deactive(le_physics_context_addr context_addr) {
-  return;
-}
-
 void le_physics_context_remove(le_physics_context_addr context_addr) {
 #ifdef LE_DEBUG
   if (le_physics_manager.count <= context_addr.system_index) {

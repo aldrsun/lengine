@@ -49,8 +49,6 @@ void le_physics_system_zero_init(le_physics_system *system);
 
 le_physics_context_addr
 le_physics_context_create(le_physics_system_addr system_addr);
-void le_physics_context_make_active(le_physics_context_addr context_addr);
-void le_physics_context_make_deactive(le_physics_context_addr context_addr);
 void le_physics_context_remove(le_physics_context_addr context_addr);
 void le_physics_context_reset(le_physics_context *context);
 void le_physics_context_zero_init(le_physics_context *context);

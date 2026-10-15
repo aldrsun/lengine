@@ -242,7 +242,7 @@ le_animation_create_ui_move(le_animation_system_addr system_addr,
   };
 
   Vector2 current_position = le_renderable_ui_get_position(
-      le_entity_get(le_ui_element_get(animation->ui_move.element_addr)->entity)
+      le_entity_get(le_ui_element_get(animation->ui_move.element_addr)->entity_addr)
           ->renderable);
 
   animation->ui_move = (le_animation_ui_move){

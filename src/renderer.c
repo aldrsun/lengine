@@ -383,17 +383,6 @@ void le_render_manager_set_window_size(Vector2 window_size) {
   SetWindowSize(window_size.x, window_size.y);
 }
 
-void le_render_manager_set_active_context(le_render_context_addr context_addr) {
-#ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_render_manager.count <= context_addr.system_index,
-                  "ui_system", "ui_manager_set_active_context");
-  LE_BOUNDS_CHECK(le_render_manager.systems[context_addr.system_index].count <=
-                      context_addr.context_index,
-                  "ui_context", "ui_manager_set_active_context");
-#endif // LE_DEBUG
-  le_render_manager.active_context = context_addr;
-}
-
 void le_render_manager_zero_init(void) {
   le_render_manager = (le_render_system_list){
       .capacity = 0,
@@ -839,10 +828,6 @@ le_renderable_create_bulk(le_render_context_addr context_addr, size_t count) {
     previous_renderable_index = renderable_addr.renderable_index;
   }
   return renderable_addrs;
-}
-
-le_renderable_addr le_renderable_create_active_context(void) {
-  return le_renderable_create(le_render_manager.active_context);
 }
 
 le_renderable *le_renderable_get(le_renderable_addr addr) {
