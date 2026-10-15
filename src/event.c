@@ -237,6 +237,9 @@ void le_event_dispatch(le_event_channel_addr channel_addr, le_data *data) {
     case LE_EVENT_TEXT_INPUT:
       sys->event_queue[sys->event_queue_count].data = (le_data)data->text;
       break;
+    case LE_EVENT_WINDOW_RESIZE:
+      sys->event_queue[sys->event_queue_count].data = (le_data)data->window_resize;
+      break;
     }
   }
   sys->event_queue_count++;
