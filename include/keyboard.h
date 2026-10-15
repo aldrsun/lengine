@@ -17,7 +17,8 @@ typedef enum {
 typedef struct {
   KeyboardKey key;
   le_keyboard_key_state key_state;
-  size_t event_type; // keyboard events will have NULL data (so with data type void*).
+  size_t event_type; // keyboard events will have NULL data (so with data type
+                     // void*).
 } le_keyboard_key_binding;
 
 typedef struct {
@@ -39,9 +40,13 @@ extern le_keyboard_events_state le_keyboard_events_manager;
 void le_keyboard_events_set_system(le_event_system_addr system_addr);
 void le_keyboard_bindig_clear_all();
 
-void le_keyboard_binding_add(KeyboardKey key, le_keyboard_key_state key_state, size_t event_type);
-int le_keyboard_binding_find(KeyboardKey key, le_keyboard_key_state key_state, size_t event_type);
-void le_keyboard_binding_remove(KeyboardKey key, le_keyboard_key_state key_state, size_t event_type);
+void le_keyboard_binding_add(KeyboardKey key, le_keyboard_key_state key_state,
+                             size_t event_type);
+int le_keyboard_binding_find(KeyboardKey key, le_keyboard_key_state key_state,
+                             size_t event_type);
+void le_keyboard_binding_remove(KeyboardKey key,
+                                le_keyboard_key_state key_state,
+                                size_t event_type);
 
 void le_keyboard_events_dispacth();
 

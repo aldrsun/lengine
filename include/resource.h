@@ -1,9 +1,9 @@
 #ifndef RESOURCE_H
 #define RESOURCE_H
 
-#include <stdlib.h>
-#include <stdint.h>
 #include <raylib.h>
+#include <stdint.h>
+#include <stdlib.h>
 
 #include "address.h"
 

@@ -479,9 +479,10 @@ void le_render_system_zero_init(le_render_system *render_system) {
       .capacity = 0,
       .flag_deleted = 0,
       .render_context = NULL,
-      .camera2d = (Camera2D) {
-        .zoom = 1.0f,
-      },
+      .camera2d =
+          (Camera2D){
+              .zoom = 1.0f,
+          },
   };
 }
 
@@ -643,13 +644,13 @@ void le_render_context_reset(le_render_context *context) {
       UnloadShader(context->rect_renderer.shader);
       context->rect_renderer.flag_shader_exist = 0;
     }
-    if(context->rect_renderer.vertices) {
+    if (context->rect_renderer.vertices) {
       free(context->rect_renderer.vertices);
       context->rect_renderer.vertices = NULL;
     }
   }
   if (context->renderables) {
-    for (size_t i = 0; i < context->count; i ++) {
+    for (size_t i = 0; i < context->count; i++) {
       le_renderable *renderable = &context->renderables[i];
       if (!renderable->flag_deleted) {
         le_renderable_remove_ptr(renderable);
@@ -814,7 +815,7 @@ le_renderable_create_bulk(le_render_context_addr context_addr, size_t count) {
 
   le_renderable_reserve(context_addr, count);
   le_renderable_addr *renderable_addrs =
-    (le_renderable_addr *)le_malloc(sizeof(le_renderable_addr) * count);
+      (le_renderable_addr *)le_malloc(sizeof(le_renderable_addr) * count);
   le_render_context *context =
       &le_render_manager.systems[context_addr.system_index]
            .render_context[context_addr.context_index];
@@ -1048,9 +1049,9 @@ void le_renderable_button_initialize(le_renderable_button *button) {
     color_data->color_current = color_data->color_default;
     button->state = LE_RENDERABLE_BUTTON_STATE_DEFAULT;
 
-    Vector2 text_size =
-      MeasureTextEx(color_data->font ? *color_data->font : GetFontDefault(), color_data->text, color_data->font_size,
-                      color_data->font_spacing);
+    Vector2 text_size = MeasureTextEx(
+        color_data->font ? *color_data->font : GetFontDefault(),
+        color_data->text, color_data->font_size, color_data->font_spacing);
     color_data->text_relative_position.x = (button->size.x - text_size.x) / 2;
     color_data->text_relative_position.y = (button->size.y - text_size.y) / 2;
   } else if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE) {
@@ -1063,7 +1064,7 @@ void le_renderable_button_reset(le_renderable_button *button) {
   if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR) {
     if (button->render_data) {
       le_renderable_button_render_type_color *color_data =
-        (le_renderable_button_render_type_color *)button->render_data;
+          (le_renderable_button_render_type_color *)button->render_data;
       if (color_data->text) {
         free(color_data->text);
         color_data->text = NULL;

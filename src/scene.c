@@ -33,16 +33,16 @@ le_scene_addr le_scene_create(void (*update)(void *variable, float dt),
   }
 
   le_scene_addr new_scene_addr = le_scene_manager.count;
-  le_scene_manager.scenes[new_scene_addr] =
-      (le_scene){.update = update,
-                 .update_variable = update_variable,
-                 .event_system_addr = event_system_addr,
-                 .render_system_addr = render_system_addr,
-                 .animation_system_addr = animation_system_addr,
-                 .ui_system_addr = ui_system_addr,
-                 .entity_system_addr = entity_system_addr,
-                 .physics_system_addr = physics_system_addr,
-      };
+  le_scene_manager.scenes[new_scene_addr] = (le_scene){
+      .update = update,
+      .update_variable = update_variable,
+      .event_system_addr = event_system_addr,
+      .render_system_addr = render_system_addr,
+      .animation_system_addr = animation_system_addr,
+      .ui_system_addr = ui_system_addr,
+      .entity_system_addr = entity_system_addr,
+      .physics_system_addr = physics_system_addr,
+  };
 
   le_scene_manager.count++;
   return new_scene_addr;

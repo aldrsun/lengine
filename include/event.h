@@ -1,8 +1,8 @@
 #ifndef EVENT_H
 #define EVENT_H
 
-#include <stdio.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #include <raylib.h>
 
@@ -83,7 +83,10 @@ void le_event_system_remove(le_event_system_addr system_addr);
 void le_event_system_reset(le_event_system *system);
 void le_event_system_zero_init(le_event_system *system);
 
-le_event_listener_addr le_event_listener_create(le_event_channel_addr channel_addr, void (*callback)(void *value, le_data *data), void *value);
+le_event_listener_addr
+le_event_listener_create(le_event_channel_addr channel_addr,
+                         void (*callback)(void *value, le_data *data),
+                         void *value);
 void le_event_listener_remove(le_event_listener_addr listener_addr);
 void le_event_listener_zero_init(le_event_listener *listener);
 

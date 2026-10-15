@@ -61,7 +61,8 @@ void le_animation_system_remove(le_animation_system_addr system_addr);
 void le_animation_system_reset(le_animation_system *system);
 void le_animation_system_zero_init(le_animation_system *system);
 
-void le_animation_system_update_animations(le_animation_system_addr system_addr, float dt);
+void le_animation_system_update_animations(le_animation_system_addr system_addr,
+                                           float dt);
 void le_animation_update_ui_move(le_animation *animation, float dt);
 void le_animation_update_mesh_move(le_animation *animation, float dt);
 void le_animation_update_mesh_rotate(le_animation *animation, float dt);
@@ -71,15 +72,18 @@ le_animation *le_animation_get(le_animation_addr animation_addr);
 
 void le_animation_reserve(le_animation_system_addr system_addr, size_t count);
 le_animation_addr le_animation_create(le_animation_system_addr system_addr);
-le_animation_addr le_animation_create_ui_move(le_animation_system_addr system_addr,
-                                              le_animation_ui_move_create_data *animation_data,
-                                              le_ui_element_addr element_addr);
-void le_animation_ui_on_finish(le_ui_element_addr element_addr, le_animation_addr animation_addr);
+le_animation_addr
+le_animation_create_ui_move(le_animation_system_addr system_addr,
+                            le_animation_ui_move_create_data *animation_data,
+                            le_ui_element_addr element_addr);
+void le_animation_ui_on_finish(le_ui_element_addr element_addr,
+                               le_animation_addr animation_addr);
 
 void le_animation_remove(le_animation_addr animation_addr);
 void le_animation_pause(le_animation_addr animation_addr);
 void le_animation_continue(le_animation_addr animation_addr);
 
-int le_animation_is_equal_animation_addr(le_animation_addr *addr1, le_animation_addr *addr2);
+int le_animation_is_equal_animation_addr(le_animation_addr *addr1,
+                                         le_animation_addr *addr2);
 
 #endif // LE_ANIMATION_H

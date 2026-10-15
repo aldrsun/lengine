@@ -27,8 +27,8 @@ le_resource_system_addr le_resource_system_create() {
 
   if (le_resource_manager.capacity <= le_resource_manager.count) {
     size_t new_capacity = le_resource_manager.capacity * 2;
-    le_resource_manager.systems =
-        le_realloc(le_resource_manager.systems, sizeof(le_resource_system) * new_capacity);
+    le_resource_manager.systems = le_realloc(
+        le_resource_manager.systems, sizeof(le_resource_system) * new_capacity);
     le_resource_manager.capacity = new_capacity;
   }
 
@@ -37,11 +37,11 @@ le_resource_system_addr le_resource_system_create() {
       &le_resource_manager.systems[le_resource_manager.count];
   le_resource_manager.count++;
   sys->texture_list.textures =
-    (le_resource_texture *)le_malloc(sizeof(le_resource_texture) * 1);
+      (le_resource_texture *)le_malloc(sizeof(le_resource_texture) * 1);
   sys->texture_list.textures[0] = (le_resource_texture){0};
   sys->texture_list.capacity = 1;
   sys->font_list.fonts =
-    (le_resource_font *)le_malloc(sizeof(le_resource_font) * 1);
+      (le_resource_font *)le_malloc(sizeof(le_resource_font) * 1);
   sys->font_list.fonts[0] = (le_resource_font){0};
   sys->font_list.capacity = 1;
   return new_system_index;
@@ -96,10 +96,10 @@ void le_resource_texture_reserve(le_resource_system_addr system_addr,
   }
   size_t old_capacity = system->texture_list.capacity;
 
-  system->texture_list.textures = (le_resource_texture*)le_realloc(
+  system->texture_list.textures = (le_resource_texture *)le_realloc(
       system->texture_list.textures, sizeof(le_resource_texture) * capacity);
   system->texture_list.capacity = capacity;
-  for (size_t i = old_capacity; i < capacity; i ++) {
+  for (size_t i = old_capacity; i < capacity; i++) {
     system->texture_list.textures[i] = (le_resource_texture){0};
   }
 }
@@ -129,7 +129,7 @@ void le_resource_texture_load(le_resource_system_addr system_addr, size_t label,
 }
 
 void le_resource_font_reserve(le_resource_system_addr system_addr,
-                                 size_t capacity) {
+                              size_t capacity) {
   if (le_resource_manager.count < system_addr) {
     le_error_not_found("resource system");
     le_error_critical("this resource system does not exist");
@@ -144,10 +144,10 @@ void le_resource_font_reserve(le_resource_system_addr system_addr,
   }
 
   size_t old_capacity = system->font_list.capacity;
-  system->font_list.fonts = (le_resource_font*)le_realloc(
+  system->font_list.fonts = (le_resource_font *)le_realloc(
       system->font_list.fonts, sizeof(le_resource_font) * capacity);
   system->font_list.capacity = capacity;
-  for (size_t i = old_capacity; i < capacity; i ++) {
+  for (size_t i = old_capacity; i < capacity; i++) {
     system->font_list.fonts[i] = (le_resource_font){0};
   }
 }
@@ -216,7 +216,8 @@ void le_resource_font_load(le_resource_system_addr system_addr, size_t label,
   le_resource_font *font = &system->font_list.fonts[label];
   font->font = LoadFontEx(file, 256, codepoints, count);
   if (GetFontDefault().texture.id == font->font.texture.id) {
-    TraceLog(LOG_ERROR, "failed to load custom font, switching to default font");
+    TraceLog(LOG_ERROR,
+             "failed to load custom font, switching to default font");
     font->flag_is_default_font = 1;
   }
   font->flag_is_loaded = 1;

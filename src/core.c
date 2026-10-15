@@ -7,19 +7,17 @@
 
 Color le_background_color = LIGHTGRAY;
 Color le_draw_fps_color = GREEN;
-void le_color_set_background(Color color) {
-  le_background_color = color;
-}
-void le_color_set_draw_fps(Color color) {
-  le_draw_fps_color = color;
-}
+void le_color_set_background(Color color) { le_background_color = color; }
+void le_color_set_draw_fps(Color color) { le_draw_fps_color = color; }
 
-custom_shutdown_function shutdown_function = (custom_shutdown_function) {
-  .function = NULL,
-  .value = NULL,
+custom_shutdown_function shutdown_function = (custom_shutdown_function){
+    .function = NULL,
+    .value = NULL,
 };
 
-void le_initialize(int width, int height, const char* title, le_scene_addr scene_addr, custom_shutdown_function *function) {
+void le_initialize(int width, int height, const char *title,
+                   le_scene_addr scene_addr,
+                   custom_shutdown_function *function) {
   if (function) {
     shutdown_function = *function;
   }
@@ -30,7 +28,7 @@ void le_initialize(int width, int height, const char* title, le_scene_addr scene
 }
 
 void le_run() {
-  while(1) {
+  while (1) {
     float dt = GetFrameTime();
     le_scene *scene = le_scene_get_active();
     le_ui_system_apply_element_remove(scene->ui_system_addr);
@@ -52,9 +50,14 @@ void le_run() {
 
     if (IsWindowResized()) {
       le_data event_data;
-      event_data.window_resize = (le_data_window_resize) { GetScreenWidth(), GetScreenHeight() };
-      le_event_dispatch((le_event_channel_addr){.system_index = scene->event_system_addr, LE_EVENT_WINDOW_RESIZE}, &event_data);
-      le_render_manager_apply_window_size((Vector2){GetScreenWidth(), GetScreenHeight()});
+      event_data.window_resize =
+          (le_data_window_resize){GetScreenWidth(), GetScreenHeight()};
+      le_event_dispatch(
+          (le_event_channel_addr){.system_index = scene->event_system_addr,
+                                  LE_EVENT_WINDOW_RESIZE},
+          &event_data);
+      le_render_manager_apply_window_size(
+          (Vector2){GetScreenWidth(), GetScreenHeight()});
     }
 
     BeginDrawing();
@@ -74,9 +77,11 @@ void le_run() {
 void le_shutdown() {
   TraceLog(LOG_DEBUG, "le_shutdown() called");
   if (shutdown_function.function) {
-    int shutdown_function_error = shutdown_function.function(shutdown_function.value);
-    if(shutdown_function_error) {
-      TraceLog(LOG_DEBUG, "custom shutdown function returned an error: %d", shutdown_function_error);
+    int shutdown_function_error =
+        shutdown_function.function(shutdown_function.value);
+    if (shutdown_function_error) {
+      TraceLog(LOG_DEBUG, "custom shutdown function returned an error: %d",
+               shutdown_function_error);
     }
   }
   CloseWindow();

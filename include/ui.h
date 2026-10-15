@@ -113,8 +113,10 @@ extern le_ui_system_list le_ui_manager;
 
 void le_ui_manager_reset();
 void le_ui_manager_set_active_system(le_ui_system_addr system_addr);
-void le_ui_manager_set_active_entity_system(le_entity_system_addr entity_system_addr);
-void le_ui_manager_set_active_animation_system(le_animation_system_addr animation_system_addr);
+void le_ui_manager_set_active_entity_system(
+    le_entity_system_addr entity_system_addr);
+void le_ui_manager_set_active_animation_system(
+    le_animation_system_addr animation_system_addr);
 
 le_ui_system_addr le_ui_system_create();
 void le_ui_system_remove(le_ui_system_addr system_addr);
@@ -136,27 +138,37 @@ void le_ui_element_disable(le_ui_element_addr element_addr);
 void le_ui_element_enable(le_ui_element_addr element_addr);
 le_ui_element *le_ui_element_get(le_ui_element_addr element_addr);
 le_entity_addr le_ui_element_get_entity_addr(le_ui_element_addr element_addr);
-le_renderable *le_ui_element_get_renderable_ptr(le_ui_element_addr element_addr);
-void le_ui_element_set_position(le_ui_element_addr element_addr, Vector2 position);
+le_renderable *
+le_ui_element_get_renderable_ptr(le_ui_element_addr element_addr);
+void le_ui_element_set_position(le_ui_element_addr element_addr,
+                                Vector2 position);
 void le_ui_element_move(le_ui_element_addr element_addr, Vector2 displacement);
-le_animation_addr le_ui_element_animate(le_ui_element_addr element_addr, le_animation_ui_move_create_data *animation_data);
-void le_ui_element_animation_on_finish(unsigned char *element_addr, le_animation_addr animation_addr);
+le_animation_addr
+le_ui_element_animate(le_ui_element_addr element_addr,
+                      le_animation_ui_move_create_data *animation_data);
+void le_ui_element_animation_on_finish(unsigned char *element_addr,
+                                       le_animation_addr animation_addr);
 void le_ui_element_remove(le_ui_element_addr element_addr);
 void le_ui_element_reset(le_ui_element *ui_element);
 void le_ui_element_zero_init(le_ui_element *ui_element);
 
-int le_ui_is_equal_element_addr(le_ui_element_addr *addr1, le_ui_element_addr *addr2);
+int le_ui_is_equal_element_addr(le_ui_element_addr *addr1,
+                                le_ui_element_addr *addr2);
 
-le_ui_element_addr le_ui_button_create(le_ui_context_addr context_addr,
-                                       le_ui_button_create_data *button_create_data);
-void le_ui_button_set_position(le_ui_element_addr button_addr, Vector2 position);
+le_ui_element_addr
+le_ui_button_create(le_ui_context_addr context_addr,
+                    le_ui_button_create_data *button_create_data);
+void le_ui_button_set_position(le_ui_element_addr button_addr,
+                               Vector2 position);
 void le_ui_button_move(le_ui_element_addr button_addr, Vector2 displacement);
 void le_ui_button_set_size(le_ui_element_addr button_addr, Vector2 size);
 
-le_ui_element_addr le_ui_button_double_state_create(le_ui_context_addr context_addr,
-                                                    le_ui_button_create_data *button1_create_data,
-                                                    le_ui_button_create_data *button2_create_data);
-void le_ui_button_double_state_change_state(le_ui_element_addr ui_element_addr, int state);
+le_ui_element_addr
+le_ui_button_double_state_create(le_ui_context_addr context_addr,
+                                 le_ui_button_create_data *button1_create_data,
+                                 le_ui_button_create_data *button2_create_data);
+void le_ui_button_double_state_change_state(le_ui_element_addr ui_element_addr,
+                                            int state);
 
 // EVENTS
 typedef struct {
@@ -193,7 +205,8 @@ void le_ui_mouse_rrelease(void *, le_data *event);
 void le_ui_mouse_drag(void *, le_data *event);
 
 void le_ui_mouse_handle_hover(Vector2 mouse_move);
-int le_ui_mouse_is_hovering(Vector2 mouse_position, le_ui_element_addr element_addr);
+int le_ui_mouse_is_hovering(Vector2 mouse_position,
+                            le_ui_element_addr element_addr);
 void le_ui_mouse_hover_element_get(Vector2 mouse_position);
 
 #endif // LE_UI_H

@@ -8,14 +8,14 @@
 #include <time.h>
 
 le_animation_system_list le_animation_manager = {
-  .capacity = 0,
-  .count = 0,
-  .systems = NULL,
+    .capacity = 0,
+    .count = 0,
+    .systems = NULL,
 };
 
 void le_animation_manager_reset() {
   if (le_animation_manager.systems) {
-    for (size_t sindex = 0; sindex < le_animation_manager.count; sindex ++) {
+    for (size_t sindex = 0; sindex < le_animation_manager.count; sindex++) {
       le_animation_system_reset(&le_animation_manager.systems[sindex]);
     }
     free(le_animation_manager.systems);
@@ -24,23 +24,24 @@ void le_animation_manager_reset() {
 }
 
 void le_animation_manager_zero_init() {
-  le_animation_manager = (le_animation_system_list) {
-    .capacity = 0,
-    .count = 0,
-    .systems = NULL,
+  le_animation_manager = (le_animation_system_list){
+      .capacity = 0,
+      .count = 0,
+      .systems = NULL,
   };
 }
 
 le_animation_system_addr le_animation_system_create() {
   if (!le_animation_manager.systems) {
-    le_animation_manager.systems = (le_animation_system*) le_malloc(sizeof(le_animation_system) * 1);
+    le_animation_manager.systems =
+        (le_animation_system *)le_malloc(sizeof(le_animation_system) * 1);
     le_animation_system_zero_init(&le_animation_manager.systems[0]);
     le_animation_manager.capacity = 1;
     le_animation_manager.count = 1;
     return 0;
   }
 
-  for (size_t i = 0; i < le_animation_manager.count; i ++) {
+  for (size_t i = 0; i < le_animation_manager.count; i++) {
     if (le_animation_manager.systems[i].flag_deleted) {
       le_animation_system_zero_init(&le_animation_manager.systems[i]);
       return i;
@@ -49,25 +50,27 @@ le_animation_system_addr le_animation_system_create() {
 
   if (le_animation_manager.capacity <= le_animation_manager.count) {
     size_t new_capacity = le_animation_manager.capacity * 2;
-    le_animation_manager.systems = (le_animation_system*) le_realloc(
-                                                               le_animation_manager.systems,
-                                                               sizeof(le_animation_system) * new_capacity
-                                                               );
+    le_animation_manager.systems = (le_animation_system *)le_realloc(
+        le_animation_manager.systems,
+        sizeof(le_animation_system) * new_capacity);
     le_animation_manager.capacity = new_capacity;
   }
 
   size_t new_system_index = le_animation_manager.count;
-  le_animation_manager.count ++;
-  le_animation_system_zero_init(&le_animation_manager.systems[new_system_index]);
+  le_animation_manager.count++;
+  le_animation_system_zero_init(
+      &le_animation_manager.systems[new_system_index]);
 
   return new_system_index;
 }
 
 void le_animation_system_remove(le_animation_system_addr system_addr) {
 #ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_animation_manager.count <= system_addr, "animationsystem", "animation_system_remove");
+  LE_BOUNDS_CHECK(le_animation_manager.count <= system_addr, "animationsystem",
+                  "animation_system_remove");
 #endif
-  le_animation_system *animation_system = &le_animation_manager.systems[system_addr];
+  le_animation_system *animation_system =
+      &le_animation_manager.systems[system_addr];
   le_animation_system_reset(animation_system);
   animation_system->flag_deleted = 1;
 }
@@ -83,24 +86,26 @@ void le_animation_system_reset(le_animation_system *animation_system) {
 }
 
 void le_animation_system_zero_init(le_animation_system *animation_system) {
-  *animation_system = (le_animation_system) {
-    .count = 0,
-    .capacity = 0,
-    .flag_deleted = 0,
-    .animations = NULL,
+  *animation_system = (le_animation_system){
+      .count = 0,
+      .capacity = 0,
+      .flag_deleted = 0,
+      .animations = NULL,
   };
 }
 
-void le_animation_system_update_animations(le_animation_system_addr system_addr, float dt) {
+void le_animation_system_update_animations(le_animation_system_addr system_addr,
+                                           float dt) {
 #ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_animation_manager.count <= system_addr,
-                  "animation_system", "animation_system_update_animations");
+  LE_BOUNDS_CHECK(le_animation_manager.count <= system_addr, "animation_system",
+                  "animation_system_update_animations");
 #endif
 
   le_animation_system *system = &le_animation_manager.systems[system_addr];
-  for (size_t i = 0; i < system->count; i ++) {
+  for (size_t i = 0; i < system->count; i++) {
     le_animation *animation = &system->animations[i];
-    if (animation->flag_deleted || animation->flag_pause) continue;
+    if (animation->flag_deleted || animation->flag_pause)
+      continue;
     switch (animation->type) {
     case LE_ANIMATION_UI:
       le_animation_update_ui_move(animation, dt);
@@ -118,7 +123,7 @@ void le_animation_system_update_animations(le_animation_system_addr system_addr,
 }
 
 void le_animation_update_ui_move(le_animation *animation, float dt) {
-  Vector2 delta_move = (Vector2) { 0, 0 };
+  Vector2 delta_move = (Vector2){0, 0};
   if (animation->delay > 0) {
     if (animation->delay < dt) {
       delta_move.x += (dt - animation->delay) * animation->ui_move.speed.x;
@@ -146,42 +151,43 @@ void le_animation_update_ui_move(le_animation *animation, float dt) {
 
 le_animation *le_animation_get(le_animation_addr animation_addr) {
   return &le_animation_manager.systems[animation_addr.system_index]
-    .animations[animation_addr.animation_index];
+              .animations[animation_addr.animation_index];
 }
 
 void le_animation_reserve(le_animation_system_addr system_addr, size_t count) {
 #ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_animation_manager.count <= system_addr,
-                  "animation_system", "animation_reserve");
+  LE_BOUNDS_CHECK(le_animation_manager.count <= system_addr, "animation_system",
+                  "animation_reserve");
 #endif
   le_animation_system *system = &le_animation_manager.systems[system_addr];
 
   if (system->capacity < count) {
     if (system->animations) {
-      system->animations = (le_animation*) le_realloc(system->animations, count * sizeof(le_animation));
+      system->animations = (le_animation *)le_realloc(
+          system->animations, count * sizeof(le_animation));
     } else {
-      system->animations = (le_animation*) le_malloc(count * sizeof(le_animation));
+      system->animations =
+          (le_animation *)le_malloc(count * sizeof(le_animation));
     }
     system->capacity = count;
   }
 }
 
-
 le_animation_addr le_animation_create(le_animation_system_addr system_addr) {
 #ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_animation_manager.count <= system_addr,
-                  "animation_system", "animation_create");
+  LE_BOUNDS_CHECK(le_animation_manager.count <= system_addr, "animation_system",
+                  "animation_create");
 #endif
-  le_animation_addr addr = {
-    .system_index = system_addr
-      };
+  le_animation_addr addr = {.system_index = system_addr};
   size_t new_animation_index;
   int created = 0;
 
-  le_animation_system *animation_system = &le_animation_manager.systems[system_addr];
+  le_animation_system *animation_system =
+      &le_animation_manager.systems[system_addr];
 
   if (!animation_system->animations) {
-    animation_system->animations = (le_animation*) le_malloc(sizeof(le_animation) * 1);
+    animation_system->animations =
+        (le_animation *)le_malloc(sizeof(le_animation) * 1);
     animation_system->capacity = 1;
     animation_system->count = 1;
     new_animation_index = 0;
@@ -189,7 +195,7 @@ le_animation_addr le_animation_create(le_animation_system_addr system_addr) {
   }
 
   if (!created) {
-    for (size_t i = 0; i < animation_system->count; i ++) {
+    for (size_t i = 0; i < animation_system->count; i++) {
       if (animation_system->animations[i].flag_deleted) {
         new_animation_index = i;
         created = 1;
@@ -201,10 +207,8 @@ le_animation_addr le_animation_create(le_animation_system_addr system_addr) {
   if (!created) {
     if (animation_system->capacity <= animation_system->count) {
       size_t new_capacity = animation_system->capacity * 2;
-      animation_system->animations = (le_animation*) le_realloc(
-                                                                animation_system->animations,
-                                                                sizeof(le_animation) * new_capacity
-                                                                );
+      animation_system->animations = (le_animation *)le_realloc(
+          animation_system->animations, sizeof(le_animation) * new_capacity);
       animation_system->capacity = new_capacity;
     }
     new_animation_index = animation_system->count;
@@ -216,9 +220,10 @@ le_animation_addr le_animation_create(le_animation_system_addr system_addr) {
   return addr;
 }
 
-le_animation_addr le_animation_create_ui_move(le_animation_system_addr system_addr,
-                                                   le_animation_ui_move_create_data *animation_data,
-                                                   le_ui_element_addr element_addr) {
+le_animation_addr
+le_animation_create_ui_move(le_animation_system_addr system_addr,
+                            le_animation_ui_move_create_data *animation_data,
+                            le_ui_element_addr element_addr) {
   if (animation_data->duration == 0.0f) {
     le_error_critical("animation duration cannot be 0");
   }
@@ -226,43 +231,55 @@ le_animation_addr le_animation_create_ui_move(le_animation_system_addr system_ad
   le_animation_addr addr = le_animation_create(system_addr);
 
   le_animation *animation = le_animation_get(addr);
-  *animation = (le_animation) {
-    .addr = animation->addr,
-    .type = LE_ANIMATION_UI,
-    .delay = animation_data->delay,
-    .duration_left = animation_data->duration,
-    .flag_deleted = 0,
-    .flag_pause = 0,
-    .flag_finished = 0,
+  *animation = (le_animation){
+      .addr = animation->addr,
+      .type = LE_ANIMATION_UI,
+      .delay = animation_data->delay,
+      .duration_left = animation_data->duration,
+      .flag_deleted = 0,
+      .flag_pause = 0,
+      .flag_finished = 0,
   };
 
-  Vector2 current_position = le_renderable_ui_get_position(le_entity_get(le_ui_element_get(animation->ui_move.element_addr)->entity)->renderable);
+  Vector2 current_position = le_renderable_ui_get_position(
+      le_entity_get(le_ui_element_get(animation->ui_move.element_addr)->entity)
+          ->renderable);
 
-  animation->ui_move = (le_animation_ui_move) {
-    .speed = (Vector2){(animation_data->move.x - current_position.x) / animation_data->duration,
-                       (animation_data->move.y - current_position.y) / animation_data->duration},
-    .element_addr = element_addr,
+  animation->ui_move = (le_animation_ui_move){
+      .speed = (Vector2){(animation_data->move.x - current_position.x) /
+                             animation_data->duration,
+                         (animation_data->move.y - current_position.y) /
+                             animation_data->duration},
+      .element_addr = element_addr,
   };
 
   addr.animation_index = addr.animation_index;
   return addr;
 }
 
-void le_animation_ui_on_finish(le_ui_element_addr element_addr, le_animation_addr animation_addr) {
+void le_animation_ui_on_finish(le_ui_element_addr element_addr,
+                               le_animation_addr animation_addr) {
 #ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_ui_manager.count <= element_addr.system_index,
-                  "ui_system", "ui_element_animate");
-  LE_BOUNDS_CHECK(le_ui_manager.systems[element_addr.system_index].count <= element_addr.context_index,
+  LE_BOUNDS_CHECK(le_ui_manager.count <= element_addr.system_index, "ui_system",
+                  "ui_element_animate");
+  LE_BOUNDS_CHECK(le_ui_manager.systems[element_addr.system_index].count <=
+                      element_addr.context_index,
                   "ui_context", "ui_element_animate");
-  LE_BOUNDS_CHECK(le_ui_manager.systems[element_addr.system_index].contexts[element_addr.context_index].count <= element_addr.element_index,
+  LE_BOUNDS_CHECK(le_ui_manager.systems[element_addr.system_index]
+                          .contexts[element_addr.context_index]
+                          .count <= element_addr.element_index,
                   "ui_element", "ui_element_animate");
 #endif
-  le_ui_element *element = &le_ui_manager.systems[element_addr.system_index].contexts[element_addr.context_index].elements[element_addr.element_index];
+  le_ui_element *element = &le_ui_manager.systems[element_addr.system_index]
+                                .contexts[element_addr.context_index]
+                                .elements[element_addr.element_index];
 
-  for (size_t i = 0; i < element->animation_count; i ++) {
-    if (le_animation_is_equal_animation_addr(&element->animations[i], &animation_addr)) {
-      element->animations[i] = element->animations[element->animation_count - 1];
-      element->animation_count --;
+  for (size_t i = 0; i < element->animation_count; i++) {
+    if (le_animation_is_equal_animation_addr(&element->animations[i],
+                                             &animation_addr)) {
+      element->animations[i] =
+          element->animations[element->animation_count - 1];
+      element->animation_count--;
       break;
     }
   }
@@ -272,10 +289,14 @@ void le_animation_remove(le_animation_addr animation_addr) {
 #ifdef LE_DEBUG
   LE_BOUNDS_CHECK(le_animation_manager.count <= animation_addr.system_index,
                   "animation_system", "animation_remove");
-  LE_BOUNDS_CHECK(le_animation_manager.systems[animation_addr.system_index].count <= animation_addr.animation_index,
-                  "animations", "animation_remove");
+  LE_BOUNDS_CHECK(
+      le_animation_manager.systems[animation_addr.system_index].count <=
+          animation_addr.animation_index,
+      "animations", "animation_remove");
 #endif
-  le_animation *animation = &le_animation_manager.systems[animation_addr.system_index].animations[animation_addr.animation_index];
+  le_animation *animation =
+      &le_animation_manager.systems[animation_addr.system_index]
+           .animations[animation_addr.animation_index];
   switch (animation->type) {
   case LE_ANIMATION_UI:
     le_animation_ui_on_finish(animation->ui_move.element_addr, animation_addr);
@@ -290,10 +311,14 @@ void le_animation_pause(le_animation_addr animation_addr) {
 #ifdef LE_DEBUG
   LE_BOUNDS_CHECK(le_animation_manager.count <= animation_addr.system_index,
                   "animation_system", "animation_pause");
-  LE_BOUNDS_CHECK(le_animation_manager.systems[animation_addr.system_index].count <= animation_addr.animation_index,
-                  "animations", "animation_pause");
+  LE_BOUNDS_CHECK(
+      le_animation_manager.systems[animation_addr.system_index].count <=
+          animation_addr.animation_index,
+      "animations", "animation_pause");
 #endif
-  le_animation *animation = &le_animation_manager.systems[animation_addr.system_index].animations[animation_addr.animation_index];
+  le_animation *animation =
+      &le_animation_manager.systems[animation_addr.system_index]
+           .animations[animation_addr.animation_index];
   animation->flag_pause = 1;
 }
 
@@ -301,13 +326,19 @@ void le_animation_continue(le_animation_addr animation_addr) {
 #ifdef LE_DEBUG
   LE_BOUNDS_CHECK(le_animation_manager.count <= animation_addr.system_index,
                   "animation_system", "animation_pause");
-  LE_BOUNDS_CHECK(le_animation_manager.systems[animation_addr.system_index].count <= animation_addr.animation_index,
-                  "animations", "animation_pause");
+  LE_BOUNDS_CHECK(
+      le_animation_manager.systems[animation_addr.system_index].count <=
+          animation_addr.animation_index,
+      "animations", "animation_pause");
 #endif
-  le_animation *animation = &le_animation_manager.systems[animation_addr.system_index].animations[animation_addr.animation_index];
+  le_animation *animation =
+      &le_animation_manager.systems[animation_addr.system_index]
+           .animations[animation_addr.animation_index];
   animation->flag_pause = 0;
 }
 
-int le_animation_is_equal_animation_addr(le_animation_addr *addr1, le_animation_addr *addr2) {
-  return (addr1->system_index == addr2->system_index) && (addr1->animation_index == addr2->animation_index);
+int le_animation_is_equal_animation_addr(le_animation_addr *addr1,
+                                         le_animation_addr *addr2) {
+  return (addr1->system_index == addr2->system_index) &&
+         (addr1->animation_index == addr2->animation_index);
 }

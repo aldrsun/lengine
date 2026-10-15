@@ -1,8 +1,8 @@
 #ifndef ENTITY_H
 #define ENTITY_H
 
-#include "renderer.h"
 #include "physics.h"
+#include "renderer.h"
 
 typedef enum {
   LE_ENTITY_UNDEFINED = 0,
@@ -46,15 +46,19 @@ extern le_entity_system_list le_entity_manager;
 
 void le_entity_manager_reset();
 void le_entity_manager_set_active_context(le_entity_context_addr context_addr);
-void le_entity_manager_set_active_render_system(le_render_system_addr render_system_addr);
-void le_entity_manager_set_active_physics_system(le_physics_system_addr physics_system_addr);
+void le_entity_manager_set_active_render_system(
+    le_render_system_addr render_system_addr);
+void le_entity_manager_set_active_physics_system(
+    le_physics_system_addr physics_system_addr);
 
 le_entity_system_addr le_entity_system_create();
 void le_entity_system_remove(le_entity_system_addr system_index);
 void le_entity_system_reset(le_entity_system *system);
 void le_entity_system_zero_init(le_entity_system *system);
 
-le_entity_context_addr le_entity_context_create(le_entity_system_addr system_addr, le_render_context_type render_context_type);
+le_entity_context_addr
+le_entity_context_create(le_entity_system_addr system_addr,
+                         le_render_context_type render_context_type);
 le_entity_context *le_entity_context_get(le_entity_context_addr context_addr);
 void le_entity_context_make_active(le_entity_context_addr context_addr);
 void le_entity_context_make_deactive(le_entity_context_addr context_addr);
@@ -63,7 +67,8 @@ void le_entity_context_reset(le_entity_context *context);
 void le_entity_context_zero_init(le_entity_context *context);
 
 le_entity *le_entity_create(le_entity_context_addr entity_context_addr);
-le_entity_addr le_entity_create_ui_element(le_entity_context_addr entity_context_addr);
+le_entity_addr
+le_entity_create_ui_element(le_entity_context_addr entity_context_addr);
 le_entity *le_entity_get(le_entity_addr addr);
 le_renderable *le_entity_get_renderable(le_entity_addr addr);
 le_renderable_addr le_entity_get_renderable_addr(le_entity_addr addr);

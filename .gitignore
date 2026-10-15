@@ -1,4 +1,5 @@
 .gitignore
+.clang-format
 resources
 *.o
 *.a

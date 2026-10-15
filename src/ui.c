@@ -414,7 +414,8 @@ le_ui_element_animate(le_ui_element_addr element_addr,
 
 void le_ui_element_remove(le_ui_element_addr ui_element_addr) {
   le_ui_system *system = &le_ui_manager.systems[ui_element_addr.system_index];
-  if (system->element_remove_queue_count == LE_UI_ELEMENT_REMOVE_QUEUE_CAPACITY - 1) {
+  if (system->element_remove_queue_count ==
+      LE_UI_ELEMENT_REMOVE_QUEUE_CAPACITY - 1) {
     le_error_critical("element_remove_queue filled.");
   }
   system->element_remove_queue[system->element_remove_queue_count] =
@@ -440,8 +441,9 @@ void le_ui_element_reset(le_ui_element *element) {
   if (element->type == LE_UI_BUTTON_DOUBLE_STATE) {
     // TODO :
     // These must be activated because checking if some rendereable will render
-    // uses renderable type. And deactivation makes type LE_RENDERABLE_UNDEFINED. So
-    // render system do not know its type when it is not active. This is bad design, will be fixed.
+    // uses renderable type. And deactivation makes type
+    // LE_RENDERABLE_UNDEFINED. So render system do not know its type when it is
+    // not active. This is bad design, will be fixed.
     le_ui_element_enable(element->button_double_state.buttons[0]);
     le_ui_element_enable(element->button_double_state.buttons[1]);
   }
@@ -723,7 +725,8 @@ void le_ui_mouse_press(__attribute__((unused)) void *ptr, le_data *event_data) {
   }
 }
 
-void le_ui_mouse_rpress(__attribute__((unused)) void *ptr, le_data *event_data) {
+void le_ui_mouse_rpress(__attribute__((unused)) void *ptr,
+                        le_data *event_data) {
   Vector2 mouse_position = GetScreenToWorld2D(
       (Vector2){event_data->mouse_position.x, event_data->mouse_position.y},
       le_render_manager.window_camera);
@@ -738,7 +741,8 @@ void le_ui_mouse_rpress(__attribute__((unused)) void *ptr, le_data *event_data) 
   }
 }
 
-void le_ui_mouse_release(__attribute__((unused)) void *ptr, le_data *event_data) {
+void le_ui_mouse_release(__attribute__((unused)) void *ptr,
+                         le_data *event_data) {
   Vector2 mouse_position = GetScreenToWorld2D(
       (Vector2){event_data->mouse_position.x, event_data->mouse_position.y},
       le_render_manager.window_camera);
@@ -771,20 +775,22 @@ void le_ui_mouse_release(__attribute__((unused)) void *ptr, le_data *event_data)
   le_ui_mouse_handle_hover(mouse_position);
 }
 
-void le_ui_mouse_rrelease(__attribute__((unused)) void *ptr, le_data *event_data) {
+void le_ui_mouse_rrelease(__attribute__((unused)) void *ptr,
+                          le_data *event_data) {
   Vector2 mouse_position = GetScreenToWorld2D(
       (Vector2){event_data->mouse_position.x, event_data->mouse_position.y},
-                                              le_render_manager.window_camera);
+      le_render_manager.window_camera);
   if (le_ui_event_state.is_rpressed_exists) {
     le_ui_element *element = le_ui_element_get(le_ui_event_state.rpressed);
-      if (le_ui_mouse_is_hovering(mouse_position, le_ui_event_state.rpressed)) {
+    if (le_ui_mouse_is_hovering(mouse_position, le_ui_event_state.rpressed)) {
       if (element->type == LE_UI_BUTTON) {
         le_ui_button *button_data = (le_ui_button *)&element->button;
         if (button_data->callback_rpress) {
           button_data->callback_rpress(&button_data->rpress_data);
         }
         if (button_data->event_rpress.channel_index != LE_EVENT_UNDEFINED) {
-          le_event_dispatch(button_data->event_rpress, &button_data->rpress_data);
+          le_event_dispatch(button_data->event_rpress,
+                            &button_data->rpress_data);
         }
       }
     }
@@ -893,8 +899,10 @@ int le_ui_mouse_is_hovering(Vector2 mouse_position,
   if (element->flag_deleted)
     return 0;
   le_physics_object *physics_object =
-    le_entity_get_physics_object(element->entity);
-  le_ui_context *context = le_ui_context_get((le_ui_context_addr){.system_index = element_addr.system_index, .context_index = element_addr.context_index});
+      le_entity_get_physics_object(element->entity);
+  le_ui_context *context = le_ui_context_get(
+      (le_ui_context_addr){.system_index = element_addr.system_index,
+                           .context_index = element_addr.context_index});
 
   if (context->camera_2d && context->render_to_physics_transformation) {
     mouse_position =
@@ -946,15 +954,15 @@ void le_ui_mouse_hover_element_get(Vector2 mouse_position) {
                             physics_object->bounding_box.position.y,
                             physics_object->bounding_box.size.x,
                             physics_object->bounding_box.size.y})) {
-          le_ui_element_addr current_hovered = (le_ui_element_addr) {
-            .system_index = le_ui_manager.active_system,
-            .context_index = icontext,
-            .element_index = ielement
-          };
+          le_ui_element_addr current_hovered =
+              (le_ui_element_addr){.system_index = le_ui_manager.active_system,
+                                   .context_index = icontext,
+                                   .element_index = ielement};
 
           // callbacks only at enter.
           if (le_ui_event_state.is_hovered_exists) {
-            if (le_ui_is_equal_element_addr(&le_ui_event_state.hovered, &current_hovered)) {
+            if (le_ui_is_equal_element_addr(&le_ui_event_state.hovered,
+                                            &current_hovered)) {
               return;
             }
           }
