@@ -250,7 +250,7 @@ le_animation_addr le_animation_create_ui_move(le_animation_system_addr system_ad
 
 void le_animation_ui_on_finish(le_ui_element_addr element_addr, le_animation_addr animation_addr) {
 #ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_ui_manager.count < element_addr.system_index,
+  LE_BOUNDS_CHECK(le_ui_manager.count <= element_addr.system_index,
                   "ui_system", "ui_element_animate");
   LE_BOUNDS_CHECK(le_ui_manager.systems[element_addr.system_index].count <= element_addr.context_index,
                   "ui_context", "ui_element_animate");
@@ -270,7 +270,7 @@ void le_animation_ui_on_finish(le_ui_element_addr element_addr, le_animation_add
 
 void le_animation_remove(le_animation_addr animation_addr) {
 #ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_animation_manager.count < animation_addr.system_index,
+  LE_BOUNDS_CHECK(le_animation_manager.count <= animation_addr.system_index,
                   "animation_system", "animation_remove");
   LE_BOUNDS_CHECK(le_animation_manager.systems[animation_addr.system_index].count <= animation_addr.animation_index,
                   "animations", "animation_remove");
@@ -288,7 +288,7 @@ void le_animation_remove(le_animation_addr animation_addr) {
 
 void le_animation_pause(le_animation_addr animation_addr) {
 #ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_animation_manager.count < animation_addr.system_index,
+  LE_BOUNDS_CHECK(le_animation_manager.count <= animation_addr.system_index,
                   "animation_system", "animation_pause");
   LE_BOUNDS_CHECK(le_animation_manager.systems[animation_addr.system_index].count <= animation_addr.animation_index,
                   "animations", "animation_pause");
@@ -299,7 +299,7 @@ void le_animation_pause(le_animation_addr animation_addr) {
 
 void le_animation_continue(le_animation_addr animation_addr) {
 #ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_animation_manager.count < animation_addr.system_index,
+  LE_BOUNDS_CHECK(le_animation_manager.count <= animation_addr.system_index,
                   "animation_system", "animation_pause");
   LE_BOUNDS_CHECK(le_animation_manager.systems[animation_addr.system_index].count <= animation_addr.animation_index,
                   "animations", "animation_pause");

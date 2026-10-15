@@ -380,7 +380,7 @@ le_animation_addr
 le_ui_element_animate(le_ui_element_addr element_addr,
                       le_animation_ui_move_create_data *animation_data) {
 #ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_ui_manager.count < element_addr.system_index, "ui_system",
+  LE_BOUNDS_CHECK(le_ui_manager.count <= element_addr.system_index, "ui_system",
                   "ui_element_animate");
   LE_BOUNDS_CHECK(le_ui_manager.systems[element_addr.system_index].count <=
                       element_addr.context_index,
