@@ -629,18 +629,6 @@ void le_render_context_reset(le_render_context *context) {
     le_error_not_found("render context");
     return;
   }
-  /*
-    if (context->transform_renderable_index) {
-      free(context->transform_renderable_index);
-      context->transform_renderable_index = NULL;
-    }
-
-    if (context->transforms) {
-      free(context->transforms);
-      context->transforms = NULL;
-    }
-    context->transforms_capacity = 0;
-   */
   if (context->type == LE_RENDER_CONTEXT_ALL_LINE2D) {
     if (context->line_renderer.flag_shader_exist) {
       UnloadShader(context->line_renderer.shader);
@@ -662,6 +650,12 @@ void le_render_context_reset(le_render_context *context) {
     }
   }
   if (context->renderables) {
+    for (size_t i = 0; i < context->count; i ++) {
+      le_renderable *renderable = &context->renderables[i];
+      if (!renderable->flag_deleted) {
+        le_renderable_remove_ptr(renderable);
+      }
+    }
     free(context->renderables);
     context->renderables = NULL;
   }
@@ -883,12 +877,7 @@ le_renderable *le_renderable_get(le_renderable_addr addr) {
               .renderables[addr.renderable_index];
 }
 
-void le_renderable_remove(le_renderable_addr renderable_addr) {
-  le_renderable *renderable =
-      &le_render_manager.systems[renderable_addr.system_index]
-           .render_context[renderable_addr.context_index]
-           .renderables[renderable_addr.renderable_index];
-
+void le_renderable_remove_ptr(le_renderable *renderable) {
   switch (renderable->type) {
   case LE_RENDERABLE_BUTTON:
     le_renderable_button_reset(&renderable->button);
@@ -898,27 +887,19 @@ void le_renderable_remove(le_renderable_addr renderable_addr) {
     break;
   case LE_RENDERABLE_UNDEFINED:
   case LE_RENDERABLE_RECTANGLE_V:
-    //  case LE_RENDERABLE_MESH_NODE:
   case LE_RENDERABLE_LINE2D:
   default:
     break;
   }
-  /*
-    le_render_context *context =
-        le_render_context_get(renderable->transform_addr.context_addr);
-    context->transforms[renderable->transform_addr.transform_index] =
-        context->transforms[context->count_alive - 1];
-    le_renderable *renderable_transform_move =
-        le_renderable_get((le_renderable_addr){
-            .system_index = renderable_addr.system_index,
-            .context_index = renderable_addr.context_index,
-            .renderable_index =
-                context->transform_renderable_index[context->count_alive - 1]});
-    renderable_transform_move->transform_addr.transform_index =
-        renderable->transform_addr.transform_index;
-    context->count_alive--;
-  */
   renderable->flag_deleted = 1;
+}
+
+void le_renderable_remove(le_renderable_addr renderable_addr) {
+  le_renderable *renderable =
+      &le_render_manager.systems[renderable_addr.system_index]
+           .render_context[renderable_addr.context_index]
+           .renderables[renderable_addr.renderable_index];
+  le_renderable_remove_ptr(renderable);
 }
 
 void le_renderable_zero_init(le_renderable *renderable) {

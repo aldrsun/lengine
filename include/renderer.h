@@ -256,6 +256,7 @@ le_renderable_create_bulk(le_render_context_addr context_addr, size_t count);
 le_renderable_addr le_renderable_create_active_context();
 le_renderable *le_renderable_get(le_renderable_addr addr);
 void le_renderable_remove(le_renderable_addr addr);
+void le_renderable_remove_ptr(le_renderable *renderable);
 // void le_renderable_reset(le_renderable *renderable); // no data to free
 void le_renderable_zero_init(le_renderable *renderable);
 
