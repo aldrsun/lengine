@@ -788,19 +788,14 @@ void le_ui_mouse_rrelease(__attribute__((unused)) void *ptr, le_data *event_data
         }
       }
     }
-
-    // if callback creates an ui element, address might change
-    //    element = le_ui_element_get(le_ui_event_state.rpressed);
-    //    le_entity *entity = le_entity_get(element->entity);
-    //    le_renderable_button_change_state(entity->renderable,
-    //                                      LE_RENDERABLE_BUTTON_STATE_DEFAULT);
   }
 
   le_ui_event_state.is_rpressed_exists = 0;
 
   le_ui_mouse_handle_hover(mouse_position);
 }
-void le_ui_mouse_drag(__attribute__((unused)) void *ptr, le_data *event_data) {
+void le_ui_mouse_drag(__attribute__((unused)) void *ptr,
+                      le_data *event_data_screen) {
   if (!le_ui_event_state.is_pressed_exists)
     return;
   Vector2 previous_mouse_position;
@@ -809,29 +804,33 @@ void le_ui_mouse_drag(__attribute__((unused)) void *ptr, le_data *event_data) {
   le_ui_context *context = le_ui_context_get(
       (le_ui_context_addr){le_ui_event_state.pressed.system_index,
                            le_ui_event_state.pressed.context_index});
-
+  le_data event_data;
   if (context->camera_2d && context->render_to_physics_transformation) {
-    previous_mouse_position =
-        context->render_to_physics_transformation(GetScreenToWorld2D(
-            (Vector2){event_data->mouse_move.x - event_data->mouse_move.delta_x,
-                      event_data->mouse_move.y -
-                          event_data->mouse_move.delta_y},
-            *context->camera_2d));
-    mouse_position =
-        context->render_to_physics_transformation(GetScreenToWorld2D(
-            (Vector2){event_data->mouse_move.x, event_data->mouse_move.y},
-            *context->camera_2d));
+    previous_mouse_position = context->render_to_physics_transformation(
+        GetScreenToWorld2D((Vector2){event_data_screen->mouse_move.x -
+                                         event_data_screen->mouse_move.delta_x,
+                                     event_data_screen->mouse_move.y -
+                                         event_data_screen->mouse_move.delta_y},
+                           *context->camera_2d));
+    mouse_position = context->render_to_physics_transformation(
+        GetScreenToWorld2D((Vector2){event_data_screen->mouse_move.x,
+                                     event_data_screen->mouse_move.y},
+                           *context->camera_2d));
     relative_delta = Vector2Subtract(mouse_position, previous_mouse_position);
-    event_data->mouse_move_world = (le_data_mouse_move_world){
+    event_data.mouse_move_world = (le_data_mouse_move_world){
         .position = mouse_position, .delta = relative_delta};
   } else {
-    previous_mouse_position = GetScreenToWorld2D(
-        (Vector2){event_data->mouse_move.x - event_data->mouse_move.delta_x,
-                  event_data->mouse_move.y - event_data->mouse_move.delta_y},
-        le_render_manager.window_camera);
-    mouse_position = GetScreenToWorld2D(
-        (Vector2){event_data->mouse_move.x, event_data->mouse_move.y},
-        le_render_manager.window_camera);
+    event_data = *event_data_screen;
+    previous_mouse_position =
+        GetScreenToWorld2D((Vector2){event_data_screen->mouse_move.x -
+                                         event_data_screen->mouse_move.delta_x,
+                                     event_data_screen->mouse_move.y -
+                                         event_data_screen->mouse_move.delta_y},
+                           le_render_manager.window_camera);
+    mouse_position =
+        GetScreenToWorld2D((Vector2){event_data_screen->mouse_move.x,
+                                     event_data_screen->mouse_move.y},
+                           le_render_manager.window_camera);
     relative_delta = Vector2Subtract(mouse_position, previous_mouse_position);
   }
   le_ui_button *button = &le_ui_element_get(le_ui_event_state.pressed)->button;
@@ -841,7 +840,7 @@ void le_ui_mouse_drag(__attribute__((unused)) void *ptr, le_data *event_data) {
       le_ui_button_move(le_ui_event_state.pressed, relative_delta);
     }
     if (button->callback_drag) {
-      button->callback_drag(&button->drag_data, event_data);
+      button->callback_drag(&button->drag_data, &event_data);
     }
     if (button->event_drag.channel_index != LE_EVENT_UNDEFINED) {
       le_event_dispatch(button->event_drag, &button->drag_data);
@@ -911,7 +910,6 @@ int le_ui_mouse_is_hovering(Vector2 mouse_position,
 }
 
 void le_ui_mouse_hover_element_get(Vector2 mouse_position) {
-  le_ui_event_state.is_hovered_exists = 0;
   le_ui_system *active_system =
       &le_ui_manager.systems[le_ui_manager.active_system];
   if (!active_system->count)
@@ -948,11 +946,20 @@ void le_ui_mouse_hover_element_get(Vector2 mouse_position) {
                             physics_object->bounding_box.position.y,
                             physics_object->bounding_box.size.x,
                             physics_object->bounding_box.size.y})) {
+          le_ui_element_addr current_hovered = (le_ui_element_addr) {
+            .system_index = le_ui_manager.active_system,
+            .context_index = icontext,
+            .element_index = ielement
+          };
+
+          // callbacks only at enter.
+          if (le_ui_event_state.is_hovered_exists) {
+            if (le_ui_is_equal_element_addr(&le_ui_event_state.hovered, &current_hovered)) {
+              return;
+            }
+          }
           le_ui_event_state.is_hovered_exists = 1;
-          le_ui_event_state.hovered =
-              (le_ui_element_addr){.system_index = le_ui_manager.active_system,
-                                   .context_index = icontext,
-                                   .element_index = ielement};
+          le_ui_event_state.hovered = current_hovered;
           switch (element->type) {
           case LE_UI_BUTTON:
             if (element->button.callback_hover) {
@@ -977,6 +984,8 @@ void le_ui_mouse_hover_element_get(Vector2 mouse_position) {
     if (icontext == 0)
       break;
   }
+
+  le_ui_event_state.is_hovered_exists = 0;
 }
 
 // } // EVENT LISTENERS

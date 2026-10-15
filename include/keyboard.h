@@ -4,6 +4,7 @@
 #include "address.h"
 #include <raylib.h>
 
+#define LE_KEYBOARD_MAX_PRESSED_KEY_RECORD 16
 #define LE_KEYBOARD_MAX_BINDINGS 256
 
 typedef enum {

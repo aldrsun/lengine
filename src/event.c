@@ -22,7 +22,9 @@ void le_event_manager_reset() {
       le_event_system_reset(&le_event_manager.systems[i]);
     }
     free(le_event_manager.systems);
+    le_event_manager.systems = NULL;
   }
+  le_event_manager_zero_init();
 }
 
 void le_event_manager_zero_init() {
@@ -216,7 +218,7 @@ void le_event_dispatch(le_event_channel_addr channel_addr, le_data *data) {
     case LE_EVENT_MOUSE_DRAG_L:
     case LE_EVENT_MOUSE_DRAG_R:
     case LE_EVENT_MOUSE_WHEEL_DRAG:
-      sys->event_queue[sys->event_queue_count].data = (le_data)data->mouse_move;
+      sys->event_queue[sys->event_queue_count].data.mouse_move = data->mouse_move;
       break;
     case LE_EVENT_MOUSE_PRESS_L:
     case LE_EVENT_MOUSE_PRESS_R:
@@ -232,13 +234,13 @@ void le_event_dispatch(le_event_channel_addr channel_addr, le_data *data) {
           (le_data)data->mouse_wheel_move;
       break;
     case LE_EVENT_KEYBOARD:
-      sys->event_queue[sys->event_queue_count].data = (le_data)data->keydown;
+      sys->event_queue[sys->event_queue_count].data.keydown = data->keydown;
       break;
     case LE_EVENT_TEXT_INPUT:
-      sys->event_queue[sys->event_queue_count].data = (le_data)data->text;
+      sys->event_queue[sys->event_queue_count].data.text = data->text;
       break;
     case LE_EVENT_WINDOW_RESIZE:
-      sys->event_queue[sys->event_queue_count].data = (le_data)data->window_resize;
+      sys->event_queue[sys->event_queue_count].data.window_resize = data->window_resize;
       break;
     }
   }

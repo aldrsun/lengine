@@ -11,8 +11,6 @@
 #define LE_VIRTUAL_RESOLUTION_WIDTH 1920
 #define LE_VIRTUAL_RESOLUTION_HEIGHT 1080
 
-#define LE_RENDERABLE_MESH_NODE_MAX_NEXT_COUNT 8
-#define LE_RENDERABLE_MESH_NODE_MAX_DEEP 8
 #define LE_RENDERABLE_MAX_ANIMATION_COUNT 16
 
 typedef Matrix le_transformation;
@@ -25,7 +23,6 @@ typedef enum {
   LE_RENDERABLE_TEXT,
   LE_RENDERABLE_TEXT_EX,
   LE_RENDERABLE_BUTTON,
-  LE_RENDERABLE_MESH_NODE,
 } le_renderable_type;
 
 typedef struct {
@@ -72,24 +69,6 @@ typedef struct {
   char *text;
 } le_renderable_text_ex;
 
-typedef struct {
-  size_t next_mesh_count;
-  le_renderable_addr next_mesh[LE_RENDERABLE_MESH_NODE_MAX_NEXT_COUNT];
-} le_renderable_mesh_next_nodes;
-
-typedef struct {
-  Vector3 position;
-  Vector3 pivot; // relative to position
-  Vector3 scale;
-  Vector2 rotation;
-  le_renderable_addr renderable_addr;
-  size_t animation_count;
-  le_animation_addr animations[LE_RENDERABLE_MAX_ANIMATION_COUNT];
-  int previous_node_exists;
-  le_renderable_addr previous_node;
-  le_renderable_mesh_next_nodes next_nodes;
-} le_renderable_mesh_node;
-
 typedef enum {
   LE_RENDERABLE_BUTTON_STATE_DEFAULT,
   LE_RENDERABLE_BUTTON_STATE_HOVERED,
@@ -130,7 +109,6 @@ typedef struct {
 } le_renderable_button;
 
 typedef struct {
-  //  le_renderable_transform_addr transform_addr;
   union {
     le_renderable_line2d line2d;
     le_renderable_rectangle_v rectangle_v;
@@ -139,7 +117,6 @@ typedef struct {
     le_renderable_text text;
     le_renderable_text_ex text_ex;
     le_renderable_button button;
-    //    le_renderable_mesh_node mesh_node;
   };
   le_renderable_type type;
   uint8_t flag_deleted;
@@ -150,11 +127,9 @@ typedef enum {
   LE_RENDER_CONTEXT_2D,
   LE_RENDER_CONTEXT_ALL_LINE2D,
   LE_RENDER_CONTEXT_ALL_RECTANGLE_V,
-  //  LE_RENDER_CONTEXT_3D_MESH
 } le_render_context_type;
 
-// 12 bytes per vertex (tightly packed, fits in L1 cache)
-typedef struct __attribute__((packed)) {
+typedef struct {
   float x, y;
   uint8_t r, g, b, a;
 } le_vertex2d;
@@ -181,7 +156,6 @@ typedef struct {
 
 typedef struct {
   le_render_context_type type;
-  //  size_t count_alive;
   size_t count;
   size_t capacity;
   int flag_deleted;
@@ -192,13 +166,6 @@ typedef struct {
     le_line_renderer2d line_renderer;
     le_rect_renderer2d rect_renderer;
   };
-  //  Material material;
-  //  Mesh mesh;
-  /*
-    size_t transforms_capacity;
-    size_t *transform_renderable_index;
-    Matrix *transforms;
-  */
 } le_render_context;
 
 void le_render_context_init_batches(le_render_context_addr context_addr);
@@ -208,7 +175,6 @@ typedef struct {
   size_t capacity;
   int flag_deleted;
   le_render_context *render_context;
-  //  Camera3D camera3d;
   Camera2D camera2d;
 } le_render_system;
 
@@ -257,7 +223,6 @@ le_renderable_addr le_renderable_create_active_context();
 le_renderable *le_renderable_get(le_renderable_addr addr);
 void le_renderable_remove(le_renderable_addr addr);
 void le_renderable_remove_ptr(le_renderable *renderable);
-// void le_renderable_reset(le_renderable *renderable); // no data to free
 void le_renderable_zero_init(le_renderable *renderable);
 
 Vector2 le_renderable_ui_get_position(le_renderable_addr renderable_addr);
@@ -291,17 +256,6 @@ void le_renderable_button_set_size(le_renderable_button *button, Vector2 size);
 void le_renderable_button_change_state(le_renderable_addr renderable_addr,
                                        le_renderable_button_state button_state);
 
-/*
-void le_renderable_mesh_tree_set_position(le_renderable_addr mesh_node_addr,
-Vector3 position, le_animation *owner_animation); void
-le_renderable_mesh_tree_move(le_renderable_addr mesh_node_addr, Vector3 move,
-le_animation *owner_animation); void
-le_renderable_mesh_tree_rotate(le_renderable_addr mesh_node_addr, Vector2
-rotation, le_animation *owner_animation); void
-le_renderable_mesh_tree_scale(le_renderable_addr mesh_node_addr, Vector3 pivot,
-float scale);
-*/
-
 void le_render_system_render(le_render_system_addr system_addr);
 void le_render_context_render(le_render_context *context);
 
@@ -315,11 +269,5 @@ void le_render_text(le_renderable_text *text);
 void le_render_text_ex(le_renderable_text_ex *text_ex);
 void le_render_button_color(le_renderable_button *button);
 void le_render_button_texture(le_renderable_button *button);
-
-/*
-void le_render_mesh_context(le_render_context *context);
-le_renderable_mesh_next_nodes le_render_mesh_node(void *mesh_node); // returns
-next node
-*/
 
 #endif // RENDERER_H

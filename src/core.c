@@ -25,6 +25,7 @@ void le_initialize(int width, int height, const char* title, le_scene_addr scene
   }
   le_timer_system_initialize();
   le_scene_make_active(scene_addr);
+  le_scene_manager.flag_scene_changed = 0;
   InitWindow(width, height, title);
 }
 

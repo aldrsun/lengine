@@ -7,7 +7,6 @@
 typedef enum {
   LE_ENTITY_UNDEFINED = 0,
   LE_ENTITY_UI_ELEMENT,
-  LE_ENTITY_MESH_NODE,
 } le_entity_type;
 
 typedef struct {
@@ -70,7 +69,6 @@ le_renderable *le_entity_get_renderable(le_entity_addr addr);
 le_renderable_addr le_entity_get_renderable_addr(le_entity_addr addr);
 le_physics_object *le_entity_get_physics_object(le_entity_addr addr);
 void le_entity_remove(le_entity_addr addr);
-// void le_entity_reset(le_entity *entity); // no data to free
 void le_entity_zero_init(le_entity *entity);
 
 #endif // ENTITY_H

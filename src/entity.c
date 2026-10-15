@@ -325,13 +325,6 @@ le_entity_addr le_entity_create_ui_element(le_entity_context_addr context_addr) 
   return entity->addr;
 }
 
-le_entity_addr le_entity_create_mesh_node(le_entity_context_addr context_addr) {
-  le_entity *entity = le_entity_create(context_addr);
-  entity->type = LE_ENTITY_MESH_NODE;
-  le_entity_get_renderable(entity->addr)->type = LE_RENDERABLE_MESH_NODE;
-  return entity->addr;
-}
-
 le_entity *le_entity_get(le_entity_addr entity_addr) {
   return &le_entity_manager
     .systems[entity_addr.system_index]

@@ -19,5 +19,9 @@ void le_fread(void *restrict ptr, size_t size,
 
 void le_fwrite(const void *restrict ptr, size_t size,
                size_t n, FILE *restrict s) {
-
+  size_t w = fwrite(ptr, size, n, s);
+  if (w < n) {
+    perror("fwrite error.");
+    le_error_critical_file("Error while writing to file");
+  }
 }

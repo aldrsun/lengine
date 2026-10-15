@@ -340,6 +340,8 @@ void le_render_manager_reset() {
                                                .rotation = 0,
                                                .target = (Vector2){0, 0},
                                                .zoom = 1};
+  le_render_manager.virtual_resolution_width = LE_VIRTUAL_RESOLUTION_WIDTH;
+  le_render_manager.virtual_resolution_height = LE_VIRTUAL_RESOLUTION_HEIGHT;
 }
 
 void le_render_manager_set_resource_system(
@@ -436,12 +438,6 @@ le_render_system_addr le_render_system_create() {
 
   le_render_system *system = &le_render_manager.systems[new_system_index];
   le_render_system_zero_init(system);
-  /*  system->camera3d = (Camera3D){.fovy = 60,
-                                  .position = (Vector3){-1, 1, -1},
-                                  .projection = CAMERA_PERSPECTIVE,
-                                  .target = (Vector3){0, 0, 0},
-                                  .up = (Vector3){0, 1, 0}};
-  */
   return new_system_index;
 }
 
@@ -483,6 +479,9 @@ void le_render_system_zero_init(le_render_system *render_system) {
       .capacity = 0,
       .flag_deleted = 0,
       .render_context = NULL,
+      .camera2d = (Camera2D) {
+        .zoom = 1.0f,
+      },
   };
 }
 
@@ -913,6 +912,7 @@ void le_renderable_zero_init(le_renderable *renderable) {
 void le_renderable_text_reset(le_renderable_text *text) {
   if (text->text) {
     free(text->text);
+    text->text = NULL;
   }
 }
 

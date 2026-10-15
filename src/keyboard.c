@@ -131,12 +131,16 @@ void le_keyboard_events_dispacth() {
 
   int keycode = GetKeyPressed();
   while (keycode > 0) {
-    TraceLog(LOG_DEBUG, "keycode = %d", keycode);
-    size_t count = le_keyboard_events_manager.pressed_key_record.count;
-    le_keyboard_events_manager.pressed_key_record.keycode[count] = keycode;
-    le_keyboard_events_manager.pressed_key_record.time_left_to_event[count] =
-        0.25f;
-    le_keyboard_events_manager.pressed_key_record.count++;
+    if (le_keyboard_events_manager.pressed_key_record.count <
+        LE_KEYBOARD_MAX_PRESSED_KEY_RECORD) {
+      size_t count = le_keyboard_events_manager.pressed_key_record.count;
+      le_keyboard_events_manager.pressed_key_record.keycode[count] = keycode;
+      le_keyboard_events_manager.pressed_key_record.time_left_to_event[count] =
+          0.25f;
+      le_keyboard_events_manager.pressed_key_record.count++;
+    } else {
+      TraceLog(LOG_WARNING, "Max key presses reached");
+    }
 
     le_data key;
     key.keydown = (le_data_keydown){
