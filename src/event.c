@@ -203,7 +203,7 @@ void le_event_dispatch(le_event_channel_addr channel_addr, le_data *data) {
   }
   sys->event_queue[sys->event_queue_count].type = channel_addr.channel_index;
 
-  if (LE_EVENT_CORE_SIZE < channel_addr.channel_index) {
+  if (LE_EVENT_CORE_SIZE <= channel_addr.channel_index) {
     if (data) {
     sys->event_queue[sys->event_queue_count].data.custom_data =
       data->custom_data;
