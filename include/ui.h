@@ -7,7 +7,7 @@
 #include "renderer.h"
 
 #define LE_UI_ELEMENT_MAX_ANIMATION_COUNT 10
-#define LE_UI_ELEMENT_REMOVE_QUEUE_CAPACITY 100
+#define LE_UI_ELEMENT_REMOVE_QUEUE_CAPACITY 128
 
 typedef struct {
   int flag_hovered;

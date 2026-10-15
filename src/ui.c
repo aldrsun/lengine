@@ -413,12 +413,10 @@ le_ui_element_animate(le_ui_element_addr element_addr,
 }
 
 void le_ui_element_remove(le_ui_element_addr ui_element_addr) {
-  le_ui_element *element = &le_ui_manager.systems[ui_element_addr.system_index]
-                                .contexts[ui_element_addr.context_index]
-                                .elements[ui_element_addr.element_index];
-
-  element->flag_deleted = 1;
   le_ui_system *system = &le_ui_manager.systems[ui_element_addr.system_index];
+  if (system->element_remove_queue_count == LE_UI_ELEMENT_REMOVE_QUEUE_CAPACITY - 1) {
+    le_error_critical("element_remove_queue filled.");
+  }
   system->element_remove_queue[system->element_remove_queue_count] =
       ui_element_addr;
   system->element_remove_queue_count++;
