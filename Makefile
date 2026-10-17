@@ -12,6 +12,7 @@ CC = gcc
 CFLAGS = -Wall -Wextra \
 	 -Wstrict-prototypes \
 	 -Iinclude -g -O3 \
+         -std=gnu11 \
 	 -DLE_DEBUG \
 	 -fno-math-errno -fno-trapping-math \
          -MMD -MP

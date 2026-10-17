@@ -53,15 +53,9 @@ typedef union {
   le_data_text text;
   le_animation_addr animation_addr;
   le_animation_system_addr animation_system_addr;
-  le_entity_system_addr entity_system_addr;
-  le_entity_context_addr entity_context_addr;
-  le_entity_addr entity_addr;
   le_render_system_addr render_system_addr;
   le_render_context_addr render_context_addr;
   le_renderable_addr renderable_addr;
-  le_physics_system_addr physics_system_addr;
-  le_physics_context_addr physics_context_addr;
-  le_physics_object_addr physics_object_addr;
   le_ui_system_addr ui_system_addr;
   le_ui_context_addr ui_context_addr;
   le_ui_element_addr ui_element_addr;

@@ -77,34 +77,4 @@ typedef struct {
 } le_event_listener_addr;
 // } Event
 
-// { Physics
-typedef size_t le_physics_system_addr;
-
-typedef struct {
-  size_t system_index;
-  size_t context_index;
-} le_physics_context_addr;
-
-typedef struct {
-  size_t system_index;
-  size_t context_index;
-  size_t object_index;
-} le_physics_object_addr;
-// } Physics
-
-// { Entity
-typedef size_t le_entity_system_addr;
-
-typedef struct {
-  size_t system_index;
-  size_t context_index;
-} le_entity_context_addr;
-
-typedef struct {
-  size_t system_index;
-  size_t context_index;
-  size_t entity_index;
-} le_entity_addr;
-// } Entity
-
 #endif // LE_ADDRESS_H

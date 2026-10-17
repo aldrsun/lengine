@@ -10,9 +10,6 @@
 #define LE_UI_ELEMENT_REMOVE_QUEUE_CAPACITY 128
 
 typedef struct {
-  int flag_hovered;
-  int flag_pressed;
-  int flag_rpressed;
   le_data hover_data;
   le_data press_data;
   le_data rpress_data;
@@ -25,6 +22,9 @@ typedef struct {
   le_event_channel_addr event_press;
   le_event_channel_addr event_rpress;
   le_event_channel_addr event_drag;
+  int flag_hovered;
+  int flag_pressed;
+  int flag_rpressed;
 } le_ui_button;
 
 typedef struct {
@@ -33,7 +33,6 @@ typedef struct {
 } le_ui_button_double_state;
 
 typedef struct {
-  int is_draggable;
   Vector2 position;
   Vector2 size;
 
@@ -54,6 +53,8 @@ typedef struct {
   le_event_channel_addr event_press;
   le_event_channel_addr event_rpress;
   le_event_channel_addr event_drag;
+
+  int flag_is_draggable;
 } le_ui_button_create_data;
 
 typedef enum {
@@ -64,40 +65,43 @@ typedef enum {
 
 typedef struct {
   le_ui_element_type type;
-  int is_draggable;
-  int flag_deleted;
-  int flag_handle_events;
-  le_entity_addr entity_addr;
   size_t animation_count;
   union {
     le_ui_button button;
     le_ui_button_double_state button_double_state;
   };
   le_animation_addr animations[LE_UI_ELEMENT_MAX_ANIMATION_COUNT];
+  le_renderable_addr renderable_addr;
+  Vector2 position;
+  Vector2 size;
+  int flag_renderable_exists;
+  int flag_is_draggable;
+  int flag_deleted;
+  int flag_handle_events;
 } le_ui_element;
 
 typedef struct {
   size_t capacity;
   size_t count;
-  int flag_deleted;
-  int flag_handle_events;
-  int flag_animations_when_deactive;
   Camera2D *camera_2d;
   Vector2 (*render_to_physics_transformation)(Vector2 in);
   Vector2 (*physics_to_render_transformation)(Vector2 in);
-  le_entity_context_addr entity_context_addr;
   le_ui_element *elements;
+  le_render_context_addr render_context_addr;
+  int flag_deleted;
+  int flag_handle_events;
+  int flag_animations_when_deactive;
 } le_ui_context;
 
 typedef struct {
   size_t capacity;
   size_t count;
-  int flag_deleted;
   le_ui_context *contexts;
   size_t element_remove_queue_count;
   le_ui_element_addr element_remove_queue[LE_UI_ELEMENT_REMOVE_QUEUE_CAPACITY];
-  le_entity_system_addr entity_system_addr;
   le_animation_system_addr animation_system_addr;
+  le_render_system_addr render_system_addr;
+  int flag_deleted;
 } le_ui_system;
 
 typedef struct {
@@ -109,14 +113,9 @@ typedef struct {
 extern le_ui_system_list le_ui_manager;
 
 void le_ui_manager_reset(void);
-void le_ui_manager_set_active_system(le_ui_system_addr system_addr);
-void le_ui_manager_set_active_entity_system(
-    le_entity_system_addr entity_system_addr);
-void le_ui_manager_set_active_animation_system(
-    le_animation_system_addr animation_system_addr);
 
 le_ui_system_addr
-le_ui_system_create(le_entity_system_addr entity_system_addr,
+le_ui_system_create(le_render_system_addr render_system_addr,
                     le_animation_system_addr animation_system_addr);
 void le_ui_system_remove(le_ui_system_addr system_addr);
 void le_ui_system_reset(le_ui_system *system);
@@ -136,7 +135,6 @@ le_ui_element_addr le_ui_element_create(le_ui_context_addr ui_context_addr);
 void le_ui_element_disable(le_ui_element_addr element_addr);
 void le_ui_element_enable(le_ui_element_addr element_addr);
 le_ui_element *le_ui_element_get(le_ui_element_addr element_addr);
-le_entity_addr le_ui_element_get_entity_addr(le_ui_element_addr element_addr);
 le_renderable *
 le_ui_element_get_renderable_ptr(le_ui_element_addr element_addr);
 void le_ui_element_set_position(le_ui_element_addr element_addr,
@@ -155,10 +153,10 @@ int le_ui_is_equal_element_addr(le_ui_element_addr *addr1,
 le_ui_element_addr
 le_ui_button_create(le_ui_context_addr context_addr,
                     le_ui_button_create_data *button_create_data);
-void le_ui_button_set_position(le_ui_element_addr button_addr,
+void le_ui_button_set_position(le_ui_element_addr element_addr,
                                Vector2 position);
-void le_ui_button_move(le_ui_element_addr button_addr, Vector2 displacement);
-void le_ui_button_set_size(le_ui_element_addr button_addr, Vector2 size);
+void le_ui_button_move(le_ui_element_addr element_addr, Vector2 displacement);
+void le_ui_button_set_size(le_ui_element_addr element_addr, Vector2 size);
 
 le_ui_element_addr
 le_ui_button_double_state_create(le_ui_context_addr context_addr,

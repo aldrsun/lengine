@@ -9,7 +9,6 @@
 #include "lmemory.h"
 #include "container.h"
 #include "ui.h"
-#include "entity.h"
 
 le_animation_system_list le_animation_manager = {
     .capacity = 0,
@@ -246,9 +245,7 @@ le_animation_create_ui_move(le_animation_system_addr system_addr,
   };
 
   Vector2 current_position = le_renderable_ui_get_position(
-      le_entity_get(
-          le_ui_element_get(animation->ui_move.element_addr)->entity_addr)
-          ->renderable);
+          le_ui_element_get(animation->ui_move.element_addr)->renderable_addr);
 
   animation->ui_move = (le_animation_ui_move){
       .speed = (Vector2){(animation_data->move.x - current_position.x) /
