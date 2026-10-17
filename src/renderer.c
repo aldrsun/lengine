@@ -8,9 +8,9 @@
 #include <raymath.h>
 #include <rlgl.h>
 
-#include "lmemory.h"
-#include "lerror.h"
 #include "container.h"
+#include "lerror.h"
+#include "lmemory.h"
 #include "resource.h"
 
 // Custom 2D passthrough shader: ignores depth/normals/textures completely
@@ -993,8 +993,7 @@ void le_renderable_rectangle_v_move(le_renderable_rectangle_v *rectangle_v,
 void le_renderable_rectangle_v_set_size(__attribute__((unused))
                                         le_renderable_rectangle_v *rectangle_v,
                                         __attribute__((unused)) Vector2 size) {
-  le_error_critical(
-      "le_renderable_rectangle_v_set_size did not implement yet");
+  le_error_critical("le_renderable_rectangle_v_set_size did not implement yet");
 }
 
 void le_renderable_text_set_position(le_renderable_text *text,

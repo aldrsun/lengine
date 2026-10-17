@@ -2,14 +2,14 @@
 
 #include <raylib.h>
 
+#include "animation.h"
+#include "event.h"
+#include "keyboard.h"
+#include "mouse.h"
 #include "renderer.h"
 #include "scene.h"
 #include "timer.h"
 #include "ui.h"
-#include "mouse.h"
-#include "keyboard.h"
-#include "animation.h"
-#include "event.h"
 
 Color le_background_color = LIGHTGRAY;
 Color le_draw_fps_color = GREEN;

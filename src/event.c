@@ -5,8 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "lmemory.h"
 #include "container.h"
+#include "lmemory.h"
 
 le_event_system_list le_event_manager = {
     .capacity = 0,
@@ -178,7 +178,9 @@ void le_event_system_events_handle(le_event_system_addr system_addr) {
   le_event_system *sys = &le_event_manager.systems[system_addr];
   if (sys->flag_deleted)
     return;
-  for (size_t ievent = 0; ievent < sys->event_queue_count; ievent++) {
+  size_t event_queue_count = sys->event_queue_count;
+  for (size_t ievent = 0; ievent < event_queue_count; ievent++) {
+    sys = &le_event_manager.systems[system_addr];
     le_event_type type = sys->event_queue[ievent].type;
     le_event_channel *ec = &sys->event_channels[type];
     for (size_t ilistener = 0; ilistener < ec->count; ilistener++) {

@@ -2,10 +2,27 @@
 #define LE_ADDRESS_H
 
 #include <stdlib.h>
+#include <stdint.h>
 
 #include <raylib.h>
 
 typedef size_t le_scene_addr;
+
+// { LPOOL
+typedef struct {
+  size_t index;
+  uint32_t generation;
+} lpool_handle;
+// } LPOOL
+
+// { TIMER
+typedef lpool_handle le_timer_system_addr;
+
+typedef struct {
+  le_timer_system_addr timer_system_addr;
+  lpool_handle timer;
+} le_timer_addr;
+// } TIMER
 
 // { RESOURCE
 typedef size_t le_resource_system_addr;

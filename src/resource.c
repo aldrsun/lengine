@@ -2,8 +2,8 @@
 
 #include <raylib.h>
 
-#include "lmemory.h"
 #include "lerror.h"
+#include "lmemory.h"
 
 #define MAX_CODEPOINTS 2048
 

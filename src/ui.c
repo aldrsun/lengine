@@ -6,9 +6,9 @@
 #include <raylib.h>
 #include <raymath.h>
 
-#include "lmemory.h"
 #include "container.h"
 #include "event.h"
+#include "lmemory.h"
 
 // CONTAINER FUNCTIONS
 // {
@@ -714,19 +714,18 @@ void le_ui_mouse_release(void *ui_system_addr_vptr, le_data *event_data) {
     le_ui_element *element = le_ui_element_get(le_ui_event_state.pressed);
     if (le_ui_mouse_is_hovering(mouse_position, le_ui_event_state.pressed)) {
       if (element->type == LE_UI_BUTTON) {
-        le_ui_button *button_data = (le_ui_button *)&element->button;
-        if (button_data->callback_press) {
-          button_data->callback_press(&button_data->press_data);
+        // we are copying because callback may change addresses of elements
+        le_ui_button button_data = element->button;
+        if (button_data.callback_press) {
+          button_data.callback_press(&button_data.press_data);
         }
-        if (button_data->event_press.channel_index != LE_EVENT_UNDEFINED) {
-          le_event_dispatch(button_data->event_press, &button_data->press_data);
+        if (button_data.event_press.channel_index != LE_EVENT_UNDEFINED) {
+          le_event_dispatch(button_data.event_press, &button_data.press_data);
         }
       }
     }
   }
 
-  // if callback creates an ui element, address might change
-  // if callback changes scene, event state might change
   if (le_ui_event_state.is_pressed_exists) {
     le_ui_element *element = le_ui_element_get(le_ui_event_state.pressed);
     le_renderable_button_change_state(element->renderable_addr,
@@ -747,13 +746,12 @@ void le_ui_mouse_rrelease(void *ui_system_addr_vptr, le_data *event_data) {
     le_ui_element *element = le_ui_element_get(le_ui_event_state.rpressed);
     if (le_ui_mouse_is_hovering(mouse_position, le_ui_event_state.rpressed)) {
       if (element->type == LE_UI_BUTTON) {
-        le_ui_button *button_data = (le_ui_button *)&element->button;
-        if (button_data->callback_rpress) {
-          button_data->callback_rpress(&button_data->rpress_data);
+        le_ui_button button_data = element->button;
+        if (button_data.callback_rpress) {
+          button_data.callback_rpress(&button_data.rpress_data);
         }
-        if (button_data->event_rpress.channel_index != LE_EVENT_UNDEFINED) {
-          le_event_dispatch(button_data->event_rpress,
-                            &button_data->rpress_data);
+        if (button_data.event_rpress.channel_index != LE_EVENT_UNDEFINED) {
+          le_event_dispatch(button_data.event_rpress, &button_data.rpress_data);
         }
       }
     }
@@ -803,17 +801,17 @@ void le_ui_mouse_drag(__attribute__((unused)) void *ptr,
                            le_render_manager.window_camera);
     relative_delta = Vector2Subtract(mouse_position, previous_mouse_position);
   }
-  le_ui_button *button = &le_ui_element_get(le_ui_event_state.pressed)->button;
+  le_ui_button button = le_ui_element_get(le_ui_event_state.pressed)->button;
   switch (le_ui_element_get(le_ui_event_state.pressed)->type) {
   case LE_UI_BUTTON:
     if (le_ui_element_get(le_ui_event_state.pressed)->flag_is_draggable) {
       le_ui_button_move(le_ui_event_state.pressed, relative_delta);
     }
-    if (button->callback_drag) {
-      button->callback_drag(&button->drag_data, &event_data);
+    if (button.callback_drag) {
+      button.callback_drag(&button.drag_data, &event_data);
     }
-    if (button->event_drag.channel_index != LE_EVENT_UNDEFINED) {
-      le_event_dispatch(button->event_drag, &button->drag_data);
+    if (button.event_drag.channel_index != LE_EVENT_UNDEFINED) {
+      le_event_dispatch(button.event_drag, &button.drag_data);
     }
     break;
   default:
@@ -871,10 +869,8 @@ int le_ui_mouse_is_hovering(Vector2 mouse_position,
             *context->camera_2d));
   }
   return CheckCollisionPointRec(
-      mouse_position, (Rectangle){element->position.x,
-                                  element->position.y,
-                                  element->size.x,
-                                  element->size.y});
+      mouse_position, (Rectangle){element->position.x, element->position.y,
+                                  element->size.x, element->size.y});
 }
 
 void le_ui_mouse_hover_element_get(le_ui_system_addr ui_system_addr,
@@ -907,10 +903,8 @@ void le_ui_mouse_hover_element_get(le_ui_system_addr ui_system_addr,
       if (!element->flag_deleted && element->flag_handle_events) {
         if (CheckCollisionPointRec(
                 mouse_position_final,
-                (Rectangle){element->position.x,
-                            element->position.y,
-                            element->size.x,
-                            element->size.y})) {
+                (Rectangle){element->position.x, element->position.y,
+                            element->size.x, element->size.y})) {
           le_ui_element_addr current_hovered =
               (le_ui_element_addr){.system_index = ui_system_addr,
                                    .context_index = icontext,
@@ -926,16 +920,15 @@ void le_ui_mouse_hover_element_get(le_ui_system_addr ui_system_addr,
           le_ui_event_state.is_hovered_exists = 1;
           le_ui_event_state.hovered = current_hovered;
           switch (element->type) {
-          case LE_UI_BUTTON:
-            if (element->button.callback_hover) {
-              element->button.callback_hover(&element->button.hover_data);
+          case LE_UI_BUTTON: {
+            le_ui_button button = element->button;
+            if (button.callback_hover) {
+              button.callback_hover(&button.hover_data);
             }
-            if (element->button.event_hover.channel_index !=
-                LE_EVENT_UNDEFINED) {
-              le_event_dispatch(element->button.event_hover,
-                                &(element->button.hover_data));
+            if (button.event_hover.channel_index != LE_EVENT_UNDEFINED) {
+              le_event_dispatch(button.event_hover, &(button.hover_data));
             }
-            break;
+          } break;
           default:
             break;
           }

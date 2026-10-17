@@ -29,8 +29,9 @@
 // C function errors
 
 LE_DECLARE_CRITICAL_ERROR_FUNC(le_error_malloc_null);
-
+LE_DECLARE_CRITICAL_ERROR_FUNC(le_error_calloc_null);
 LE_DECLARE_CRITICAL_ERROR_FUNC(le_error_realloc_null);
+LE_DECLARE_CRITICAL_ERROR_FUNC(le_error_free_null);
 
 // Lengine specific errors
 LE_DECLARE_CRITICAL_ERROR_FUNC_CUSTOM_MESSAGE(le_error_critical);
