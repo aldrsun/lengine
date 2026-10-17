@@ -10,6 +10,7 @@ typedef struct {
   le_render_system_addr render_system_addr;
   le_animation_system_addr animation_system_addr;
   le_ui_system_addr ui_system_addr;
+  le_timer_system_addr timer_system_addr;
 } le_scene;
 
 typedef struct {
@@ -27,7 +28,8 @@ le_scene_addr le_scene_create(void (*update)(void *variable, float dt),
                               le_event_system_addr event_system_addr,
                               le_render_system_addr render_system_addr,
                               le_animation_system_addr animation_system_addr,
-                              le_ui_system_addr ui_system_addr);
+                              le_ui_system_addr ui_system_addr,
+                              le_timer_system_addr timer_system_addr);
 void le_scene_make_active(le_scene_addr le_scene_id);
 le_scene *le_scene_get(le_scene_addr scene_addr);
 le_scene *le_scene_get_active(void);

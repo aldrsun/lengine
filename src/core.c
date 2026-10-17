@@ -27,7 +27,6 @@ void le_initialize(int width, int height, const char *title,
   if (function) {
     shutdown_function = *function;
   }
-  le_timer_system_initialize();
   le_scene_make_active(scene_addr);
   le_scene_manager.flag_scene_changed = 0;
   InitWindow(width, height, title);
@@ -49,7 +48,7 @@ void le_run(void) {
       le_scene_manager.flag_scene_changed = 0;
       continue;
     }
-    le_timer_system_update(dt);
+    le_timer_system_update(scene->timer_system_addr, dt);
 
     scene->update(scene->update_variable, dt);
 

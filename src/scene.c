@@ -17,7 +17,8 @@ le_scene_addr le_scene_create(void (*update)(void *variable, float dt),
                               le_event_system_addr event_system_addr,
                               le_render_system_addr render_system_addr,
                               le_animation_system_addr animation_system_addr,
-                              le_ui_system_addr ui_system_addr) {
+                              le_ui_system_addr ui_system_addr,
+                              le_timer_system_addr timer_system_addr) {
   if (!le_scene_manager.scenes) {
     le_scene_manager.scenes = (le_scene *)le_malloc(sizeof(le_scene) * 1);
     le_scene_manager.count = 0;
@@ -37,6 +38,7 @@ le_scene_addr le_scene_create(void (*update)(void *variable, float dt),
       .render_system_addr = render_system_addr,
       .animation_system_addr = animation_system_addr,
       .ui_system_addr = ui_system_addr,
+      .timer_system_addr = timer_system_addr,
   };
 
   le_scene_manager.count++;
