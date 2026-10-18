@@ -10,6 +10,10 @@ void le_timer_manager_reset(void) {
         "le_timer_manager_reset: timer callbacks cant reset timer_manager");
     return;
   }
+
+  if (!le_timer_manager.pool_timer_system.flag_initialized)
+    return;
+
   // manager reset restarts generations but we will trust users will handle that
   // correctly.
   size_t timer_system_count = le_timer_manager.pool_timer_system.count;

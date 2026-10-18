@@ -10,20 +10,20 @@
 le_animation_system_list le_animation_manager = {0};
 
 void le_animation_manager_reset(void) {
-  if (le_animation_manager.pool_animation_system.flag_initialized) {
-    size_t animation_system_count =
-        le_animation_manager.pool_animation_system.count;
-    for (size_t sindex = 0; sindex < animation_system_count; sindex++) {
-      le_animation_system *animation_system =
-          le_animation_system_get_at(sindex);
-      if (!animation_system) {
-        continue;
-      }
-      le_animation_system_remove(
-          lpool_handle_at(&le_animation_manager.pool_animation_system, sindex));
+  if (!le_animation_manager.pool_animation_system.flag_initialized)
+    return;
+
+  size_t animation_system_count =
+      le_animation_manager.pool_animation_system.count;
+  for (size_t sindex = 0; sindex < animation_system_count; sindex++) {
+    le_animation_system *animation_system = le_animation_system_get_at(sindex);
+    if (!animation_system) {
+      continue;
     }
-    lpool_free(&le_animation_manager.pool_animation_system);
+    le_animation_system_remove(
+        lpool_handle_at(&le_animation_manager.pool_animation_system, sindex));
   }
+  lpool_free(&le_animation_manager.pool_animation_system);
 }
 
 le_animation_system_addr le_animation_system_create(void) {

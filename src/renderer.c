@@ -338,6 +338,9 @@ le_render_system_list le_render_manager = (le_render_system_list){
 };
 
 void le_render_manager_reset(void) {
+  if (!le_render_manager.pool_render_system.flag_initialized)
+    return;
+
   size_t render_system_count = le_render_manager.pool_render_system.count;
   for (size_t sindex = 0; sindex < render_system_count; sindex++) {
     le_render_system *render_system = le_render_system_get_at(sindex);
