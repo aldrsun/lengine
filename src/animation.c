@@ -168,7 +168,8 @@ le_animation_create_ui_move(le_animation_system_addr system_addr,
                             le_animation_ui_move_create_data *animation_data,
                             le_ui_element_addr element_addr) {
   if (!le_animation_system_get(system_addr)) {
-    le_error_critical("le_animation_create_ui_move: animation_system does not exist");
+    le_error_critical(
+        "le_animation_create_ui_move: animation_system does not exist");
     return (le_animation_addr){0};
   }
 
