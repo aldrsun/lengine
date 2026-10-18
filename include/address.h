@@ -1,8 +1,8 @@
 #ifndef LE_ADDRESS_H
 #define LE_ADDRESS_H
 
-#include <stdlib.h>
 #include <stdint.h>
+#include <stdlib.h>
 
 #include <raylib.h>
 
@@ -59,23 +59,17 @@ typedef struct {
 // } Animation
 
 // { Renderer
-typedef size_t le_render_system_addr;
+typedef lpool_handle le_render_system_addr;
 
 typedef struct {
-  size_t system_index;
-  size_t context_index;
+  le_render_system_addr system_addr;
+  lpool_handle context;
 } le_render_context_addr;
 
 typedef struct {
-  size_t system_index;
-  size_t context_index;
-  size_t renderable_index;
-} le_renderable_addr;
-
-typedef struct {
   le_render_context_addr context_addr;
-  size_t transform_index;
-} le_renderable_transform_addr;
+  lpool_handle renderable;
+} le_renderable_addr;
 // } Renderer
 
 // { Event

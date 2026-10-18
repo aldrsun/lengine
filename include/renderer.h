@@ -7,6 +7,7 @@
 #include <raylib.h>
 
 #include "address.h"
+#include "lpool.h"
 
 #define LE_VIRTUAL_RESOLUTION_WIDTH 1920
 #define LE_VIRTUAL_RESOLUTION_HEIGHT 1080
@@ -119,7 +120,8 @@ typedef struct {
     le_renderable_button button;
   };
   le_renderable_type type;
-  uint8_t flag_deleted;
+  uint8_t flag_deleted; // only for batches
+  uint8_t flag_hidden;
 } le_renderable;
 
 typedef enum {
@@ -155,34 +157,26 @@ typedef struct {
 } le_rect_renderer2d;
 
 typedef struct {
+  lpool pool_renderable;
   le_render_context_type type;
-  size_t count;
-  size_t capacity;
-  int flag_deleted;
-  int flag_render;
-  int flag_use_camera2d;
-  le_renderable *renderables;
   union {
     le_line_renderer2d line_renderer;
     le_rect_renderer2d rect_renderer;
   };
+  uint8_t flag_hidden;
+  uint8_t flag_use_camera2d;
 } le_render_context;
 
 void le_render_context_init_batches(le_render_context_addr context_addr);
 
 typedef struct {
-  size_t count;
-  size_t capacity;
-  int flag_deleted;
-  le_render_context *render_context;
+  lpool pool_render_context;
   Camera2D camera2d;
 } le_render_system;
 
 typedef struct {
-  size_t count;
-  size_t capacity;
+  lpool pool_render_system;
   le_resource_system_addr resource_system_addr;
-  le_render_system *systems;
   Vector2 window_size;
   Camera2D window_camera;
   size_t virtual_resolution_width;
@@ -199,19 +193,22 @@ void le_render_manager_set_window_size(Vector2 window_size);
 void le_render_manager_set_active_context(le_render_context_addr context_addr);
 
 le_render_system_addr le_render_system_create(void);
-void le_render_system_remove(le_render_system_addr system_index);
-void le_render_system_reset(le_render_system *system);
-void le_render_system_zero_init(le_render_system *system);
-
+static inline le_render_system *le_render_system_get(le_render_system_addr);
+static inline le_render_system *
+le_render_system_get_at(size_t render_system_addr);
+void le_render_system_remove(le_render_system_addr render_system_addr);
+void le_render_system_clear(le_render_system_addr render_system_addr);
+void le_render_system_reset(le_render_system_addr render_system_addr);
+void le_render_system_zero_init(le_render_system *render_system);
 le_render_context_addr
 le_render_context_create(le_render_system_addr system_addr,
                          le_render_context_type type);
-le_render_context *le_render_context_get(le_render_context_addr context_addr);
+static inline le_render_context *
+le_render_context_get(le_render_context_addr context_addr);
 void le_render_context_make_active(le_render_context_addr context_addr);
 void le_render_context_make_deactive(le_render_context_addr context_addr);
-void le_render_context_remove(le_render_context_addr addr);
-void le_render_context_clear(le_render_context_addr addr);
-void le_render_context_reset(le_render_context *context);
+void le_render_context_remove(le_render_context_addr render_context_addr);
+void le_render_context_reset(le_render_context_addr render_context_addr);
 void le_render_context_zero_init(le_render_context *context);
 
 void le_renderable_reserve(le_render_context_addr context_addr, size_t count);
@@ -219,10 +216,7 @@ le_renderable_addr le_renderable_create(le_render_context_addr context_addr);
 le_renderable_addr *
 le_renderable_create_bulk(le_render_context_addr context_addr, size_t count);
 le_renderable_addr le_renderable_create_active_context(void);
-le_renderable *le_renderable_get(le_renderable_addr addr);
 void le_renderable_remove(le_renderable_addr addr);
-void le_renderable_remove_ptr(le_renderable *renderable);
-void le_renderable_zero_init(le_renderable *renderable);
 
 Vector2 le_renderable_ui_get_position(le_renderable_addr renderable_addr);
 void le_renderable_ui_set_position(le_renderable_addr renderable_addr,
@@ -258,7 +252,7 @@ void le_renderable_button_change_state(le_renderable_addr renderable_addr,
                                        le_renderable_button_state button_state);
 
 void le_render_system_render(le_render_system_addr system_addr);
-void le_render_context_render(le_render_context *context);
+void le_render_context_render_ptr(le_render_context *context);
 
 void le_render_line2d(le_renderable_line2d *line2d);
 void le_render_rectangle_v(le_renderable_rectangle_v *rectangle_v);
@@ -270,5 +264,53 @@ void le_render_text(le_renderable_text *text);
 void le_render_text_ex(le_renderable_text_ex *text_ex);
 void le_render_button_color(le_renderable_button *button);
 void le_render_button_texture(le_renderable_button *button);
+
+// { STATIC INLINES
+static inline le_render_system *
+le_render_system_get(le_render_system_addr render_system_addr) {
+  return (le_render_system *)lpool_get(&le_render_manager.pool_render_system,
+                                       render_system_addr);
+}
+
+static inline le_render_system *
+le_render_system_get_at(size_t render_system_index) {
+  return (le_render_system *)lpool_get_at(&le_render_manager.pool_render_system,
+                                          render_system_index);
+}
+
+static inline le_render_context *
+le_render_context_get(le_render_context_addr context_addr) {
+  le_render_system *render_system =
+      le_render_system_get(context_addr.system_addr);
+  if (!render_system) {
+    return NULL;
+  }
+  return (le_render_context *)lpool_get(&render_system->pool_render_context,
+                                        context_addr.context);
+}
+
+static inline le_render_context *
+le_render_context_get_at(le_render_system *render_system,
+                         size_t context_index) {
+  return (le_render_context *)lpool_get_at(&render_system->pool_render_context,
+                                           context_index);
+}
+
+static inline le_renderable *
+le_renderable_get(le_renderable_addr renderable_addr) {
+  le_render_context *render_context =
+      le_render_context_get(renderable_addr.context_addr);
+  if (!render_context) {
+    return NULL;
+  }
+  return (le_renderable *)lpool_get(&render_context->pool_renderable,
+                                    renderable_addr.renderable);
+}
+
+static inline le_renderable *
+le_renderable_get_at(le_render_context *render_context, size_t index) {
+  return (le_renderable *)lpool_get_at(&render_context->pool_renderable, index);
+}
+// } STATIC INLINES
 
 #endif // LE_RENDERER_H

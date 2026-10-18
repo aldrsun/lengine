@@ -21,6 +21,7 @@ typedef struct {
 } lpool;
 
 void lpool_init(lpool *pool, size_t element_size);
+void lpool_reserve(lpool *pool, size_t size);
 lpool_handle lpool_add(lpool *pool);
 void lpool_remove(lpool *pool, lpool_handle handle);
 void lpool_free(lpool *pool);

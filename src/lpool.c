@@ -28,6 +28,29 @@ void lpool_init(lpool *pool, size_t element_size) {
   pool->flag_initialized = 1;
 }
 
+void lpool_reserve(lpool *pool, size_t size) {
+  if (!pool->flag_initialized) {
+    le_error_critical("lpool_reserve: pool is uninitialized");
+    return;
+  }
+  if (size <= pool->capacity) {
+    return;
+  }
+  size_t old_capacity = pool->capacity;
+  size_t new_capacity = size;
+  pool->elements =
+      le_realloc(pool->elements, pool->element_size * new_capacity);
+  pool->occupied = le_realloc(pool->occupied, sizeof(uint8_t) * new_capacity);
+  memset(&pool->occupied[old_capacity], 0,
+         sizeof(uint8_t) * (new_capacity - old_capacity));
+  pool->generations =
+      le_realloc(pool->generations, sizeof(uint32_t) * new_capacity);
+  for (size_t i = old_capacity; i < new_capacity; i++) {
+    pool->generations[i] = 1;
+  }
+  pool->capacity = new_capacity;
+}
+
 lpool_handle lpool_add(lpool *pool) {
   if (!pool->flag_initialized) {
     le_error_critical("lpool_add called on unitialized lpool");

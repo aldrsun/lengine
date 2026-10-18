@@ -13,7 +13,8 @@
 #include "lmemory.h"
 #include "resource.h"
 
-// Custom 2D passthrough shader: ignores depth/normals/textures completely
+static void le_renderable_remove_ptr(le_renderable *renderable);
+
 static const char *line2d_vs =
     "#version 330\n"
     "layout(location = 0) in vec2 vertexPosition;\n"
@@ -42,28 +43,25 @@ static void le_line_renderer_ensure_capacity(le_line_renderer2d *r,
     new_capacity *= 2;
   }
 
-  // 1. Reallocate CPU memory
   r->vertices = (le_vertex2d *)realloc(r->vertices,
                                        new_capacity * 6 * sizeof(le_vertex2d));
 
-  // 2. Free old GPU buffers
   if (r->vao_id != 0)
     rlUnloadVertexArray(r->vao_id);
   if (r->vbo_id != 0)
     rlUnloadVertexBuffer(r->vbo_id);
 
-  // 3. Allocate new larger GPU buffer & VAO
   r->vao_id = rlLoadVertexArray();
   rlEnableVertexArray(r->vao_id);
 
   r->vbo_id = rlLoadVertexBuffer(
       NULL, (int)(new_capacity * 6 * sizeof(le_vertex2d)), true);
 
-  // Attribute 0: vec2 vertexPosition (offset 0)
+  // attribute 0: vec2 vertexPosition (offset 0)
   rlSetVertexAttribute(0, 2, RL_FLOAT, false, sizeof(le_vertex2d), 0);
   rlEnableVertexAttribute(0);
 
-  // Attribute 1: vec4 vertexColor (offset 8)
+  // attribute 1: vec4 vertexColor (offset 8)
   rlSetVertexAttribute(1, 4, RL_UNSIGNED_BYTE, true, sizeof(le_vertex2d),
                        offsetof(le_vertex2d, r));
   rlEnableVertexAttribute(1);
@@ -95,14 +93,13 @@ void le_line_renderer_draw(le_line_renderer2d *r,
   if (count == 0)
     return;
 
-  // Expand buffer dynamically to fit all lines
   le_line_renderer_ensure_capacity(r, count);
 
   size_t active_lines = 0;
   le_vertex2d *v = r->vertices;
 
   for (size_t i = 0; i < count; i++) {
-    if (renderables[i].flag_deleted)
+    if (renderables[i].flag_deleted || renderables[i].flag_hidden)
       continue;
 
     const le_renderable_line2d *l = &renderables[i].line2d;
@@ -161,6 +158,20 @@ void le_line_renderer_draw(le_line_renderer2d *r,
   rlDisableShader();
 }
 
+void le_line_renderer_free(le_line_renderer2d *r) {
+  if (r->flag_shader_exist) {
+    UnloadShader(r->shader);
+    r->flag_shader_exist = 0;
+  }
+  if (r->vao_id != 0)
+    rlUnloadVertexArray(r->vao_id);
+  if (r->vbo_id != 0)
+    rlUnloadVertexBuffer(r->vbo_id);
+  if (r->vertices != NULL)
+    free(r->vertices);
+  *r = (le_line_renderer2d){0};
+}
+
 // 2D passthrough shader: bypasses 3D depth, normals, and textures completely
 static const char *rect2d_vs =
     "#version 330\n"
@@ -190,28 +201,25 @@ static void le_rect_renderer_ensure_capacity(le_rect_renderer2d *r,
     new_capacity *= 2;
   }
 
-  // 1. Reallocate CPU buffer
   r->vertices = (le_vertex2d *)realloc(r->vertices,
                                        new_capacity * 6 * sizeof(le_vertex2d));
 
-  // 2. Free old GPU buffers
   if (r->vao_id != 0)
     rlUnloadVertexArray(r->vao_id);
   if (r->vbo_id != 0)
     rlUnloadVertexBuffer(r->vbo_id);
 
-  // 3. Re-create new larger GPU buffer & VAO
   r->vao_id = rlLoadVertexArray();
   rlEnableVertexArray(r->vao_id);
 
   r->vbo_id = rlLoadVertexBuffer(
       NULL, (int)(new_capacity * 6 * sizeof(le_vertex2d)), true);
 
-  // Attribute 0: vec2 vertexPosition (offset 0)
+  // attribute 0: vec2 vertexPosition (offset 0)
   rlSetVertexAttribute(0, 2, RL_FLOAT, false, sizeof(le_vertex2d), 0);
   rlEnableVertexAttribute(0);
 
-  // Attribute 1: vec4 vertexColor (offset 8) - passed as int, not pointer
+  // attribute 1: vec4 vertexColor (offset 8)
   rlSetVertexAttribute(1, 4, RL_UNSIGNED_BYTE, true, sizeof(le_vertex2d),
                        (int)offsetof(le_vertex2d, r));
   rlEnableVertexAttribute(1);
@@ -242,14 +250,13 @@ void le_rect_renderer_draw(le_rect_renderer2d *r,
   if (count == 0)
     return;
 
-  // Expand buffer dynamically if rectangle count exceeds capacity
   le_rect_renderer_ensure_capacity(r, count);
 
   size_t active_rects = 0;
   le_vertex2d *v = r->vertices;
 
   for (size_t i = 0; i < count; i++) {
-    if (renderables[i].flag_deleted)
+    if (renderables[i].flag_deleted || renderables[i].flag_hidden)
       continue;
 
     const le_renderable_rectangle_v *rect = &renderables[i].rectangle_v;
@@ -282,19 +289,15 @@ void le_rect_renderer_draw(le_rect_renderer2d *r,
 
   int active_vertices = (int)(active_rects * 6);
 
-  // 1. Flush any pending standard Raylib draw batches
   rlDrawRenderBatchActive();
 
-  // 2. Stream vertices to GPU in a single sub-buffer transfer
   rlUpdateVertexBuffer(r->vbo_id, r->vertices,
                        active_vertices * sizeof(le_vertex2d), 0);
 
-  // 3. Extract active 2D Camera Modelview-Projection matrix
   Matrix matModelView = rlGetMatrixModelview();
   Matrix matProjection = rlGetMatrixProjection();
   Matrix matMVP = MatrixMultiply(matModelView, matProjection);
 
-  // 4. Bind shader and draw entire batch in 1 GPU command
   rlEnableShader(r->shader.id);
   SetShaderValueMatrix(r->shader, r->mvp_loc, matMVP);
 
@@ -306,21 +309,23 @@ void le_rect_renderer_draw(le_rect_renderer2d *r,
 }
 
 void le_rect_renderer_free(le_rect_renderer2d *r) {
-  UnloadShader(r->shader);
+  if (r->flag_shader_exist) {
+    UnloadShader(r->shader);
+    r->flag_shader_exist = 0;
+  }
   if (r->vao_id != 0)
     rlUnloadVertexArray(r->vao_id);
   if (r->vbo_id != 0)
     rlUnloadVertexBuffer(r->vbo_id);
   if (r->vertices != NULL)
     free(r->vertices);
+  *r = (le_rect_renderer2d){0};
 }
 
 // CONTAINER FUNCTIONS
 // {
 le_render_system_list le_render_manager = (le_render_system_list){
-    .systems = NULL,
-    .capacity = 0,
-    .count = 0,
+    .pool_render_system = (lpool){0},
     .window_camera =
         (Camera2D){
             .offset = (Vector2){0.0f, 0.0f},
@@ -328,16 +333,26 @@ le_render_system_list le_render_manager = (le_render_system_list){
             .rotation = 0.0f,
             .zoom = 1.0f,
         },
+    .virtual_resolution_width = LE_VIRTUAL_RESOLUTION_WIDTH,
+    .virtual_resolution_height = LE_VIRTUAL_RESOLUTION_HEIGHT,
 };
 
 void le_render_manager_reset(void) {
-  if (le_render_manager.systems) {
-    for (size_t sindex = 0; sindex < le_render_manager.count; sindex++) {
-      le_render_system_reset(&le_render_manager.systems[sindex]);
+  size_t render_system_count = le_render_manager.pool_render_system.count;
+  for (size_t sindex = 0; sindex < render_system_count; sindex++) {
+    le_render_system *render_system = le_render_system_get_at(sindex);
+    if (!render_system) {
+      continue;
     }
-    free(le_render_manager.systems);
-    le_render_manager.systems = NULL;
+    le_render_system_addr render_system_addr =
+        lpool_handle_at(&le_render_manager.pool_render_system, sindex);
+    le_render_system_remove(render_system_addr);
   }
+
+  if (le_render_manager.pool_render_system.flag_initialized) {
+    lpool_free(&le_render_manager.pool_render_system);
+  }
+
   le_render_manager.window_camera = (Camera2D){.offset = (Vector2){0, 0},
                                                .rotation = 0,
                                                .target = (Vector2){0, 0},
@@ -369,11 +384,14 @@ void le_render_manager_apply_window_size(Vector2 window_size) {
       (window_size.y - (le_render_manager.virtual_resolution_height * scale)) *
       0.5f;
 
-  for (size_t i = 0; i < le_render_manager.count; i++) {
-    if (le_render_manager.systems[i].flag_deleted)
+  size_t render_system_count = le_render_manager.pool_render_system.count;
+  for (size_t sindex = 0; sindex < render_system_count; sindex++) {
+    le_render_system *render_system = le_render_system_get_at(sindex);
+    if (!render_system) {
       continue;
-    le_render_manager.systems[i].camera2d.offset.x = window_size.x / 2.0f;
-    le_render_manager.systems[i].camera2d.offset.y = window_size.y / 2.0f;
+    }
+    render_system->camera2d.offset.x = window_size.x / 2.0f;
+    render_system->camera2d.offset.y = window_size.y / 2.0f;
   }
 
   le_render_manager.window_camera.zoom = scale;
@@ -385,91 +403,55 @@ void le_render_manager_set_window_size(Vector2 window_size) {
   SetWindowSize(window_size.x, window_size.y);
 }
 
-void le_render_manager_zero_init(void) {
-  le_render_manager = (le_render_system_list){
-      .capacity = 0,
-      .count = 0,
-      .systems = 0,
-  };
-}
 le_render_system_addr le_render_system_create(void) {
-  size_t new_system_index;
-  int created = 0;
-  if (!le_render_manager.systems) {
-    le_render_manager.systems =
-        (le_render_system *)le_malloc(sizeof(le_render_system) * 1);
-    le_render_system_zero_init(&le_render_manager.systems[0]);
-    le_render_manager.capacity = 1;
-    le_render_manager.count = 1;
-    new_system_index = 0;
-    created = 1;
+  if (!le_render_manager.pool_render_system.flag_initialized) {
+    lpool_init(&le_render_manager.pool_render_system, sizeof(le_render_system));
   }
-
-  if (!created) {
-    for (size_t i = 0; i < le_render_manager.count; i++) {
-      if (le_render_manager.systems[i].flag_deleted) {
-        le_render_system_zero_init(&le_render_manager.systems[i]);
-        new_system_index = i;
-        created = 1;
-        break;
-      }
-    }
-  }
-
-  if (!created) {
-    if (le_render_manager.capacity <= le_render_manager.count) {
-      size_t new_capacity = le_render_manager.capacity * 2;
-      le_render_manager.systems = (le_render_system *)le_realloc(
-          le_render_manager.systems, sizeof(le_render_system) * new_capacity);
-      le_render_manager.capacity = new_capacity;
-    }
-    new_system_index = le_render_manager.count;
-    le_render_manager.count++;
-  }
-
-  le_render_system *system = &le_render_manager.systems[new_system_index];
-  le_render_system_zero_init(system);
-  return new_system_index;
+  le_render_system_addr new_render_system_addr =
+      lpool_add(&le_render_manager.pool_render_system);
+  le_render_system *render_system = (le_render_system *)lpool_get(
+      &le_render_manager.pool_render_system, new_render_system_addr);
+  le_render_system_zero_init(render_system);
+  lpool_init(&render_system->pool_render_context, sizeof(le_render_context));
+  return new_render_system_addr;
 }
 
-void le_render_system_remove(le_render_system_addr system_index) {
-#ifdef LE_DEBUG
-  if (le_render_manager.count <= system_index) {
-    le_error_out_of_bounds("render system");
-    return;
-  }
-#endif
-  le_render_system *render_system = &le_render_manager.systems[system_index];
-  le_render_system_reset(render_system);
-  render_system->flag_deleted = 1;
-}
-
-void le_render_system_reset(le_render_system *render_system) {
+void le_render_system_remove(le_render_system_addr render_system_addr) {
+  le_render_system *render_system = le_render_system_get(render_system_addr);
   if (!render_system) {
-    le_error_not_found("render system");
+    le_error_critical("le_render_system_remove: render_system does not exist");
+    return;
+  }
+  le_render_system_reset(render_system_addr);
+  lpool_free(&render_system->pool_render_context);
+  lpool_remove(&le_render_manager.pool_render_system, render_system_addr);
+}
+
+void le_render_system_reset(le_render_system_addr render_system_addr) {
+  le_render_system *render_system = le_render_system_get(render_system_addr);
+  if (!render_system) {
+    le_error_not_found("le_render_system_reset: render system not found");
     return;
   }
 
-  if (!render_system->render_context) {
+  if (!render_system->pool_render_context.flag_initialized) {
+    le_error_critical("le_render_system_reset: render system exist but "
+                      "pool_render_context uninitialized");
     return;
   }
 
-  for (size_t i = 0; i < render_system->count; i++) {
-    le_render_context_reset(&render_system->render_context[i]);
+  size_t render_context_count = render_system->pool_render_context.count;
+  for (size_t i = 0; i < render_context_count; i++) {
+    if (!le_render_context_get_at(render_system, i))
+      continue;
+    le_render_context_remove((le_render_context_addr){
+        .system_addr = render_system_addr,
+        .context = lpool_handle_at(&render_system->pool_render_context, i)});
   }
-
-  free(render_system->render_context);
-  render_system->render_context = NULL;
-  render_system->count = 0;
-  render_system->capacity = 0;
 }
 
 void le_render_system_zero_init(le_render_system *render_system) {
   *render_system = (le_render_system){
-      .count = 0,
-      .capacity = 0,
-      .flag_deleted = 0,
-      .render_context = NULL,
       .camera2d =
           (Camera2D){
               .zoom = 1.0f,
@@ -478,367 +460,169 @@ void le_render_system_zero_init(le_render_system *render_system) {
 }
 
 le_render_context_addr
-le_render_context_create(le_render_system_addr system_addr,
+le_render_context_create(le_render_system_addr render_system_addr,
                          le_render_context_type type) {
-  le_render_context_addr addr = {.system_index = system_addr};
-  int context_created = 0;
-
-  if (le_render_manager.count <= system_addr) {
-    le_error_not_found("render system");
-    le_error_critical("render context create");
+  le_render_system *render_system = le_render_system_get(render_system_addr);
+  if (!render_system) {
+    le_error_critical("le_render_context_create: render_system does not exist");
+    return (le_render_context_addr){0};
   }
+  le_render_context_addr addr = {.system_addr = render_system_addr};
+  lpool_handle new_context_handle =
+      lpool_add(&render_system->pool_render_context);
+  addr.context = new_context_handle;
 
-  le_render_system *render_system = &le_render_manager.systems[system_addr];
-
-  if (!render_system->render_context) {
-    render_system->render_context =
-        (le_render_context *)le_malloc(sizeof(le_render_context) * 1);
-    render_system->capacity = 1;
-    render_system->count = 1;
-    addr.context_index = 0;
-    context_created = 1;
-  }
-
-  if (!context_created) {
-    for (size_t i = 0; i < render_system->count; i++) {
-      if (render_system->render_context[i].flag_deleted) {
-        addr.context_index = i;
-        context_created = 1;
-        break;
-      }
-    }
-  }
-
-  if (!context_created) {
-    if (render_system->capacity <= render_system->count) {
-      size_t new_capacity = render_system->capacity * 2;
-      render_system->render_context = (le_render_context *)le_realloc(
-          render_system->render_context,
-          sizeof(le_render_context) * new_capacity);
-      render_system->capacity = new_capacity;
-    }
-    addr.context_index = render_system->count;
-    render_system->count++;
-    context_created = 1;
-  }
-
-  le_render_context *new_context =
-      &render_system->render_context[addr.context_index];
-  le_render_context_zero_init(new_context);
-
+  le_render_context *new_context = le_render_context_get(addr);
+  lpool_init(&new_context->pool_renderable, sizeof(le_renderable));
   new_context->type = type;
   return addr;
 }
 
-le_render_context *le_render_context_get(le_render_context_addr context_addr) {
-#ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_render_manager.count <= context_addr.system_index,
-                  "render_system", "render_context_get");
-  LE_BOUNDS_CHECK(le_render_manager.systems[context_addr.system_index].count <=
-                      context_addr.context_index,
-                  "render_context", "render_context_get");
-#endif // LE_DEBUG
-  return &le_render_manager.systems[context_addr.system_index]
-              .render_context[context_addr.context_index];
-}
-
-void le_render_context_init_batches(le_render_context_addr context_addr) {
-  le_render_context *context = le_render_context_get(context_addr);
-  switch (context->type) {
+void le_render_context_init_batches(
+    le_render_context_addr render_context_addr) {
+  le_render_context *render_context =
+      le_render_context_get(render_context_addr);
+  if (!render_context) {
+    le_error_critical(
+        "le_render_context_init_batches: render_context does not exist");
+    return;
+  }
+  switch (render_context->type) {
   case LE_RENDER_CONTEXT_ALL_LINE2D:
-    context->line_renderer = le_line_renderer_init(0);
-    TraceLog(LOG_DEBUG, "line batch initialized, context_index = %zu",
-             context_addr.context_index);
+    render_context->line_renderer = le_line_renderer_init(0);
     break;
   case LE_RENDER_CONTEXT_ALL_RECTANGLE_V:
-    context->rect_renderer = le_rect_renderer_init(0);
-    TraceLog(LOG_DEBUG, "rect batch initialized, context_index = %zu",
-             context_addr.context_index);
+    render_context->rect_renderer = le_rect_renderer_init(0);
+    break;
   default:
     break;
   }
 }
-void le_render_context_make_active(le_render_context_addr context_addr) {
-  le_render_context *context = le_render_context_get(context_addr);
-  if (context->flag_deleted) {
-    le_error_critical("cant make deleted render context active");
-  }
-  context->flag_render = 1;
-}
 
-void le_render_context_make_deactive(le_render_context_addr context_addr) {
-  le_render_context *context = le_render_context_get(context_addr);
-  if (context->flag_deleted) {
-    le_error_critical("cant make deleted render context deactive");
-  }
-  context->flag_render = 0;
-}
-
-void le_render_context_remove(le_render_context_addr context_addr) {
-#ifdef LE_DEBUG
-  if (le_render_manager.count <= context_addr.system_index) {
-    le_error_out_of_bounds("render system");
-    return;
-  }
-
-  if (le_render_manager.systems[context_addr.system_index].count <=
-      context_addr.context_index) {
-    le_error_out_of_bounds("render context");
-    abort();
-    return;
-  }
-#endif
+void le_render_context_make_active(le_render_context_addr render_context_addr) {
   le_render_context *render_context =
-      &le_render_manager.systems[context_addr.system_index]
-           .render_context[context_addr.context_index];
-  le_render_context_reset(render_context);
-  render_context->flag_deleted = 1;
+      le_render_context_get(render_context_addr);
+  if (!render_context) {
+    le_error_critical(
+        "le_render_context_make_active: render_context does not exist");
+    return;
+  }
+  render_context->flag_hidden = 0;
 }
 
-void le_render_context_clear(le_render_context_addr context_addr) {
-#ifdef LE_DEBUG
-  if (le_render_manager.count <= context_addr.system_index) {
-    le_error_out_of_bounds("render system");
-    return;
-  }
-
-  if (le_render_manager.systems[context_addr.system_index].count <=
-      context_addr.context_index) {
-    le_error_out_of_bounds("render context");
-    return;
-  }
-#endif
+void le_render_context_make_deactive(
+    le_render_context_addr render_context_addr) {
   le_render_context *render_context =
-      &le_render_manager.systems[context_addr.system_index]
-           .render_context[context_addr.context_index];
-
-  le_render_context_reset(render_context);
+      le_render_context_get(render_context_addr);
+  if (!render_context) {
+    le_error_critical(
+        "le_render_context_make_deactive: render_context does not exist");
+    return;
+  }
+  render_context->flag_hidden = 1;
 }
 
-void le_render_context_reset(le_render_context *context) {
+void le_render_context_remove(le_render_context_addr render_context_addr) {
+  le_render_context_reset(render_context_addr);
+  le_render_system *render_system =
+      le_render_system_get(render_context_addr.system_addr);
+  le_render_context *render_context =
+      le_render_context_get(render_context_addr);
+  if (!render_context) {
+    le_error_critical(
+        "le_render_context_remove: render_context does not exist");
+    return;
+  }
+
+  if (render_context->type == LE_RENDER_CONTEXT_ALL_LINE2D) {
+    le_line_renderer_free(&render_context->line_renderer);
+  }
+  if (render_context->type == LE_RENDER_CONTEXT_ALL_RECTANGLE_V) {
+    le_rect_renderer_free(&render_context->rect_renderer);
+  }
+
+  lpool_free(&render_context->pool_renderable);
+  lpool_remove(&render_system->pool_render_context,
+               render_context_addr.context);
+}
+
+void le_render_context_reset(le_render_context_addr render_context_addr) {
+  le_render_context *render_context =
+      le_render_context_get(render_context_addr);
+  if (!render_context) {
+    return;
+  }
+  if (!render_context->pool_renderable.flag_initialized) {
+    le_error_critical("le_render_context_reset: render_context exist but "
+                      "pool_renderable uninitialized");
+    return;
+  }
+
+  size_t renderable_count = render_context->pool_renderable.count;
+  for (size_t i = 0; i < renderable_count; i++) {
+    le_renderable *renderable = le_renderable_get_at(render_context, i);
+    if (!renderable) {
+      continue;
+    }
+    le_renderable_remove_ptr(renderable);
+    lpool_remove(&render_context->pool_renderable,
+                 lpool_handle_at(&render_context->pool_renderable, i));
+  }
+}
+
+void le_renderable_reserve(le_render_context_addr context_addr, size_t size) {
+  le_render_context *context = le_render_context_get(context_addr);
   if (!context) {
-    le_error_not_found("render context");
+    le_error_critical("le_renderable_reserve: render_context does not exist");
     return;
   }
-  if (context->type == LE_RENDER_CONTEXT_ALL_LINE2D) {
-    if (context->line_renderer.flag_shader_exist) {
-      UnloadShader(context->line_renderer.shader);
-      context->line_renderer.flag_shader_exist = 0;
-    }
-    if (context->line_renderer.vertices) {
-      free(context->line_renderer.vertices);
-      context->line_renderer.vertices = NULL;
-    }
-  }
-  if (context->type == LE_RENDER_CONTEXT_ALL_RECTANGLE_V) {
-    if (context->rect_renderer.flag_shader_exist) {
-      UnloadShader(context->rect_renderer.shader);
-      context->rect_renderer.flag_shader_exist = 0;
-    }
-    if (context->rect_renderer.vertices) {
-      free(context->rect_renderer.vertices);
-      context->rect_renderer.vertices = NULL;
-    }
-  }
-  if (context->renderables) {
-    for (size_t i = 0; i < context->count; i++) {
-      le_renderable *renderable = &context->renderables[i];
-      if (!renderable->flag_deleted) {
-        le_renderable_remove_ptr(renderable);
-      }
-    }
-    free(context->renderables);
-    context->renderables = NULL;
-  }
-  context->capacity = 0;
-  context->count = 0;
-  //  context->count_alive = 0;
+
+  lpool_reserve(&context->pool_renderable, size);
 }
 
-void le_render_context_zero_init(le_render_context *context) {
-  *context = (le_render_context){
-      .count = 0,
-      //                                 .count_alive = 0,
-      .capacity = 0,
-      .flag_deleted = 0,
-      .flag_render = 0,
-      .flag_use_camera2d = 0,
-      .renderables = NULL,
-      //                                 .transforms_capacity = 0,
-      //                                 .transform_renderable_index = NULL,
-      //                                 .transforms = NULL
+le_renderable_addr
+le_renderable_create(le_render_context_addr render_context_addr) {
+  le_render_context *render_context =
+      le_render_context_get(render_context_addr);
+  if (!render_context) {
+    le_error_critical("le_renderable_create: render_context does not exist");
+    return (le_renderable_addr){0};
+  }
+  le_renderable_addr new_renderable_addr = {
+      .context_addr = render_context_addr,
   };
-}
 
-void le_renderable_reserve(le_render_context_addr context_addr, size_t count) {
-#ifdef LE_DEBUG
-  if (le_render_manager.count <= context_addr.system_index) {
-    le_error_out_of_bounds("render system");
-    le_error_critical("renderable create");
-  }
+  lpool_handle new_renderable_handle =
+      lpool_add(&render_context->pool_renderable);
 
-  if (le_render_manager.systems[context_addr.system_index].count <=
-      context_addr.context_index) {
-    le_error_out_of_bounds("render context");
-    le_error_critical("renderable create");
-  }
-#endif
-  le_render_context *context =
-      &le_render_manager.systems[context_addr.system_index]
-           .render_context[context_addr.context_index];
-
-  if (context->capacity < count) {
-    if (context->renderables) {
-      context->renderables = (le_renderable *)le_realloc(
-          context->renderables, count * sizeof(le_renderable));
-    } else {
-      context->renderables =
-          (le_renderable *)le_malloc(count * sizeof(le_renderable));
-    }
-    context->capacity = count;
-  }
-}
-
-le_renderable_addr le_renderable_create(le_render_context_addr context_addr) {
-  le_renderable_addr renderable_addr = {
-      .system_index = context_addr.system_index,
-      .context_index = context_addr.context_index,
-  };
-  int created = 0;
-#ifdef LE_DEBUG
-  if (le_render_manager.count <= context_addr.system_index) {
-    le_error_out_of_bounds("render system");
-    le_error_critical("renderable create");
-  }
-
-  if (le_render_manager.systems[context_addr.system_index].count <=
-      context_addr.context_index) {
-    le_error_out_of_bounds("render context");
-    le_error_critical("renderable create");
-  }
-#endif
-  le_render_context *context =
-      &le_render_manager.systems[context_addr.system_index]
-           .render_context[context_addr.context_index];
-
-  if (!context->renderables) {
-    context->renderables =
-        (le_renderable *)le_malloc(sizeof(le_renderable) * 1);
-    context->capacity = 1;
-    context->count = 1;
-    renderable_addr.renderable_index = 0;
-    created = 1;
-  }
-
-  if (!created) {
-    for (size_t i = 0; i < context->count; i++) {
-      if (context->renderables[i].flag_deleted) {
-        le_renderable_zero_init(&context->renderables[i]);
-        renderable_addr.renderable_index = i;
-        created = 1;
-        break;
-      }
-    }
-  }
-
-  if (!created) {
-    if (context->capacity <= context->count) {
-      size_t new_capacity = context->capacity * 2;
-      context->renderables = (le_renderable *)le_realloc(
-          context->renderables, sizeof(le_renderable) * new_capacity);
-      context->capacity = new_capacity;
-    }
-    renderable_addr.renderable_index = context->count;
-    context->count++;
-  }
-
-  le_renderable *renderable =
-      &context->renderables[renderable_addr.renderable_index];
-  le_renderable_zero_init(renderable);
-
-  return renderable_addr;
+  new_renderable_addr.renderable = new_renderable_handle;
+  return new_renderable_addr;
 }
 
 le_renderable_addr *
 le_renderable_create_bulk(le_render_context_addr context_addr, size_t count) {
-  le_renderable_addr renderable_addr = {
-      .system_index = context_addr.system_index,
-      .context_index = context_addr.context_index,
-  };
-#ifdef LE_DEBUG
-  if (le_render_manager.count <= context_addr.system_index) {
-    le_error_out_of_bounds("render system");
-    le_error_critical("renderable create");
+  le_render_context *render_context = le_render_context_get(context_addr);
+  if (!render_context) {
+    le_error_critical(
+        "le_renderable_create_bulk: render_context does not exist");
+    return NULL;
   }
-
-  if (le_render_manager.systems[context_addr.system_index].count <=
-      context_addr.context_index) {
-    le_error_out_of_bounds("render context");
-    le_error_critical("renderable create");
-  }
-#endif
 
   le_renderable_reserve(context_addr, count);
   le_renderable_addr *renderable_addrs =
       (le_renderable_addr *)le_malloc(sizeof(le_renderable_addr) * count);
-  le_render_context *context =
-      &le_render_manager.systems[context_addr.system_index]
-           .render_context[context_addr.context_index];
 
-  size_t previous_renderable_index = 0;
   for (size_t i = 0; i < count; i++) {
-    int renderable_created = 0;
-
-    if (!context->renderables) {
-      context->renderables =
-          (le_renderable *)le_malloc(sizeof(le_renderable) * 1);
-      context->capacity = 1;
-      context->count = 1;
-      renderable_addr.renderable_index = 0;
-      renderable_created = 1;
-    }
-
-    if (!renderable_created) {
-      for (size_t j = previous_renderable_index + 1; j < context->count; j++) {
-        if (context->renderables[j].flag_deleted) {
-          le_renderable_zero_init(&context->renderables[j]);
-          renderable_addr.renderable_index = j;
-          renderable_created = 1;
-          break;
-        }
-      }
-    }
-
-    if (!renderable_created) {
-      if (context->capacity <= context->count) {
-        size_t new_capacity = context->capacity * 2;
-        context->renderables = (le_renderable *)le_realloc(
-            context->renderables, sizeof(le_renderable) * new_capacity);
-        context->capacity = new_capacity;
-      }
-    }
-
-    if (!renderable_created) {
-      renderable_addr.renderable_index = context->count;
-      context->count++;
-    }
-
-    le_renderable *renderable =
-        &context->renderables[renderable_addr.renderable_index];
-    le_renderable_zero_init(renderable);
-    renderable_addrs[i] = renderable_addr;
-    previous_renderable_index = renderable_addr.renderable_index;
+    renderable_addrs[i] = (le_renderable_addr){
+        .context_addr = context_addr,
+        .renderable = lpool_add(&render_context->pool_renderable),
+    };
   }
+
   return renderable_addrs;
 }
 
-le_renderable *le_renderable_get(le_renderable_addr addr) {
-  return &le_render_manager.systems[addr.system_index]
-              .render_context[addr.context_index]
-              .renderables[addr.renderable_index];
-}
-
-void le_renderable_remove_ptr(le_renderable *renderable) {
+static void le_renderable_remove_ptr(le_renderable *renderable) {
   switch (renderable->type) {
   case LE_RENDERABLE_BUTTON:
     le_renderable_button_reset(&renderable->button);
@@ -859,18 +643,20 @@ void le_renderable_remove_ptr(le_renderable *renderable) {
 }
 
 void le_renderable_remove(le_renderable_addr renderable_addr) {
-  le_renderable *renderable =
-      &le_render_manager.systems[renderable_addr.system_index]
-           .render_context[renderable_addr.context_index]
-           .renderables[renderable_addr.renderable_index];
+  le_renderable *renderable = le_renderable_get(renderable_addr);
+  if (!renderable) {
+    le_error_critical("le_renderable_remove: renderable does not exist");
+    return;
+  }
   le_renderable_remove_ptr(renderable);
-}
-
-void le_renderable_zero_init(le_renderable *renderable) {
-  *renderable = (le_renderable){
-      .flag_deleted = 0,
-      .type = LE_RENDERABLE_UNDEFINED,
-  };
+  le_render_context *render_context =
+      le_render_context_get(renderable_addr.context_addr);
+  if (!render_context) {
+    le_error_critical("le_renderable_remove: renderable exists but its "
+                      "render_context does not");
+    return;
+  }
+  lpool_remove(&render_context->pool_renderable, renderable_addr.renderable);
 }
 // }
 
@@ -890,6 +676,11 @@ void le_renderable_text_ex_reset(le_renderable_text_ex *text_ex) {
 
 Vector2 le_renderable_ui_get_position(le_renderable_addr renderable_addr) {
   le_renderable *renderable = le_renderable_get(renderable_addr);
+  if (!renderable) {
+    le_error_critical(
+        "le_renderable_ui_get_position: renderable does not exist");
+    return (Vector2){0};
+  }
   switch (renderable->type) {
   case LE_RENDERABLE_UNDEFINED:
     break;
@@ -905,6 +696,7 @@ Vector2 le_renderable_ui_get_position(le_renderable_addr renderable_addr) {
   default:
 #ifdef LE_DEBUG
     le_error_critical("Unhandled type for renderable_set_position");
+    return (Vector2){0};
 #endif
     break;
   }
@@ -914,6 +706,11 @@ Vector2 le_renderable_ui_get_position(le_renderable_addr renderable_addr) {
 void le_renderable_ui_set_position(le_renderable_addr renderable_addr,
                                    Vector2 position) {
   le_renderable *renderable = le_renderable_get(renderable_addr);
+  if (!renderable) {
+    le_error_critical(
+        "le_renderable_ui_set_position: renderable does not exist");
+    return;
+  }
   switch (renderable->type) {
   case LE_RENDERABLE_UNDEFINED:
     break;
@@ -929,6 +726,7 @@ void le_renderable_ui_set_position(le_renderable_addr renderable_addr,
   default:
 #ifdef LE_DEBUG
     le_error_critical("Unhandled type for renderable_set_position");
+    return;
 #endif
     break;
   }
@@ -937,6 +735,10 @@ void le_renderable_ui_set_position(le_renderable_addr renderable_addr,
 void le_renderable_ui_move(le_renderable_addr renderable_addr,
                            Vector2 displacement) {
   le_renderable *renderable = le_renderable_get(renderable_addr);
+  if (!renderable) {
+    le_error_critical("le_renderable_ui_move: renderable does not exist");
+    return;
+  }
   switch (renderable->type) {
   case LE_RENDERABLE_UNDEFINED:
     break;
@@ -952,13 +754,20 @@ void le_renderable_ui_move(le_renderable_addr renderable_addr,
   default:
 #ifdef LE_DEBUG
     le_error_critical("Unhandled type for renderable_move");
+    return;
 #endif
     break;
   }
 }
+
 void le_renderable_ui_set_size(le_renderable_addr renderable_addr,
                                Vector2 size) {
   le_renderable *renderable = le_renderable_get(renderable_addr);
+  if (!renderable) {
+    le_error_critical("le_renderable_ui_set_size: renderable does not exist");
+    return;
+  }
+
   switch (renderable->type) {
   case LE_RENDERABLE_UNDEFINED:
     break;
@@ -974,6 +783,7 @@ void le_renderable_ui_set_size(le_renderable_addr renderable_addr,
   default:
 #ifdef LE_DEBUG
     le_error_critical("Unhandled type for renderable_set_size");
+    return;
 #endif
     break;
   }
@@ -1070,6 +880,10 @@ void le_renderable_button_change_state(
     le_renderable_addr renderable_addr,
     le_renderable_button_state button_state) {
   le_renderable *renderable = le_renderable_get(renderable_addr);
+  if (!renderable) {
+    le_error_critical("le_renderable_button_change_state: renderable does not exist");
+    return;
+  }
   le_renderable_button *button = (le_renderable_button *)&renderable->button;
   if (button->state == button_state)
     return;
@@ -1105,40 +919,42 @@ void le_renderable_button_change_state(
   }
 }
 
-void le_render_system_render(le_render_system_addr system_addr) {
-#ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_render_manager.count <= system_addr, "render_system",
-                  "render_system_render");
-#endif // LE_DEBUG
-
-  le_render_system *system = &le_render_manager.systems[system_addr];
+void le_render_system_render(le_render_system_addr render_system_addr) {
+  le_render_system *render_system = le_render_system_get(render_system_addr);
+  if (!render_system) {
+    le_error_critical("le_render_system_render: render_system does not exist");
+    return;
+  }
 
   rlDisableDepthTest();
   rlDisableDepthMask();
   rlDisableBackfaceCulling();
 
-  for (size_t i = 0; i < system->count; i++) {
-    le_render_context *context = &system->render_context[i];
-    if (!context->flag_deleted && context->flag_render) {
-      if (context->type == LE_RENDER_CONTEXT_TYPE_UNDEFINED)
-        continue;
-      if (context->flag_use_camera2d) {
-        BeginMode2D(system->camera2d);
-      } else {
-        BeginMode2D(le_render_manager.window_camera);
-      }
-      le_render_context_render(context);
-      EndMode2D();
+  size_t context_count = render_system->pool_render_context.count;
+  for (size_t i = 0; i < context_count; i++) {
+    le_render_context *context = le_render_context_get_at(render_system, i);
+    if (!context || context->flag_hidden) {
+      continue;
     }
+    if (context->type == LE_RENDER_CONTEXT_TYPE_UNDEFINED)
+      continue;
+    if (context->flag_use_camera2d) {
+      BeginMode2D(render_system->camera2d);
+    } else {
+      BeginMode2D(le_render_manager.window_camera);
+    }
+    le_render_context_render_ptr(context);
+    EndMode2D();
   }
 }
 
-void le_render_context_render(le_render_context *context) {
-  if (context->type == LE_RENDER_CONTEXT_2D) {
-    for (size_t i = 0; i < context->count; i++) {
-      if (context->renderables[i].flag_deleted)
+void le_render_context_render_ptr(le_render_context *render_context) {
+  size_t renderable_count = render_context->pool_renderable.count;
+  if (render_context->type == LE_RENDER_CONTEXT_2D) {
+    for (size_t i = 0; i < renderable_count; i++) {
+      le_renderable *renderable = le_renderable_get_at(render_context, i);
+      if (!renderable || renderable->flag_hidden)
         continue;
-      le_renderable *renderable = &context->renderables[i];
       switch (renderable->type) {
       case LE_RENDERABLE_UNDEFINED:
         break;
@@ -1171,26 +987,24 @@ void le_render_context_render(le_render_context *context) {
         break;
       default:
         le_error_critical("unhandled 2D renderable type");
-        break;
-      }
-    }
-  } else if (context->type == LE_RENDER_CONTEXT_ALL_LINE2D) {
-    le_line_renderer_draw(&context->line_renderer, context->renderables,
-                          context->count);
-  } else if (context->type == LE_RENDER_CONTEXT_ALL_RECTANGLE_V) {
-    le_rect_renderer_draw(&context->rect_renderer, context->renderables,
-                          context->count);
-  } else {
-    for (size_t i = 0; i < context->count; i++) {
-      if (context->renderables[i].flag_deleted)
         continue;
-      le_renderable *renderable = &context->renderables[i];
-      switch (renderable->type) {
-      default:
-        le_error_critical("unhandled renderable type");
         break;
       }
     }
+  } else if (render_context->type == LE_RENDER_CONTEXT_ALL_LINE2D) {
+    le_line_renderer_draw(
+        &render_context->line_renderer,
+        (le_renderable *)render_context->pool_renderable.elements,
+        renderable_count);
+  } else if (render_context->type == LE_RENDER_CONTEXT_ALL_RECTANGLE_V) {
+    le_rect_renderer_draw(
+        &render_context->rect_renderer,
+        (le_renderable *)render_context->pool_renderable.elements,
+        renderable_count);
+  } else {
+    le_error_critical(
+        "le_render_context_render_ptr: unhandled render_context type");
+    return;
   }
 }
 
