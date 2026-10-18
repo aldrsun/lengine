@@ -377,14 +377,7 @@ le_ui_element_animate(le_ui_element_addr element_addr,
   }
   le_animation_addr animation_addr = le_animation_create_ui_move(
       ui_system->animation_system_addr, animation_data, element_addr);
-  for (size_t i = 0; i < ui_element->animation_count; i++) {
-    if (le_animation_get(ui_element->animations[i])->flag_deleted) {
-      ui_element->animations[i] = animation_addr;
-      return animation_addr;
-    }
-  }
 
-  animation_data->element_addr = element_addr;
   ui_element->animations[ui_element->animation_count] = animation_addr;
   ui_element->animation_count++;
 

@@ -881,7 +881,8 @@ void le_renderable_button_change_state(
     le_renderable_button_state button_state) {
   le_renderable *renderable = le_renderable_get(renderable_addr);
   if (!renderable) {
-    le_error_critical("le_renderable_button_change_state: renderable does not exist");
+    le_error_critical(
+        "le_renderable_button_change_state: renderable does not exist");
     return;
   }
   le_renderable_button *button = (le_renderable_button *)&renderable->button;

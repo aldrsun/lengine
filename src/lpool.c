@@ -108,6 +108,21 @@ void lpool_remove(lpool *pool, lpool_handle handle) {
   pool->unoccupied_count++;
 }
 
+void lpool_clear(lpool *pool) {
+  if (!pool) {
+    le_error_critical("lpool_clear: pool does not exist");
+    return;
+  }
+
+  for (size_t i = 0; i < pool->count; i++) {
+    pool->occupied[i] = 0;
+    pool->generations[i]++;
+  }
+
+  pool->count = 0;
+  pool->unoccupied_count = 0;
+}
+
 void lpool_free(lpool *pool) {
   if (pool) {
     if (!pool->flag_initialized) {

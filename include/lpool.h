@@ -24,6 +24,7 @@ void lpool_init(lpool *pool, size_t element_size);
 void lpool_reserve(lpool *pool, size_t size);
 lpool_handle lpool_add(lpool *pool);
 void lpool_remove(lpool *pool, lpool_handle handle);
+void lpool_clear(lpool *pool);
 void lpool_free(lpool *pool);
 
 // { STATIC INLINES
@@ -72,6 +73,10 @@ static inline void *lpool_get_at_ptr(lpool *pool, size_t index) {
     return NULL;
   }
   return (uint8_t *)pool->elements + (pool->element_size * index);
+}
+
+static inline int lpool_handle_equal(lpool_handle a, lpool_handle b) {
+  return (a.index == b.index) && (a.generation == b.generation);
 }
 // } STATIC INLINES
 #endif

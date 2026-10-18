@@ -50,11 +50,11 @@ typedef struct {
 // } UI
 
 // { Animation
-typedef size_t le_animation_system_addr;
+typedef lpool_handle le_animation_system_addr;
 
 typedef struct {
-  size_t system_index;
-  size_t animation_index;
+  le_animation_system_addr animation_system_addr;
+  lpool_handle animation;
 } le_animation_addr;
 // } Animation
 
