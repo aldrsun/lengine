@@ -45,16 +45,6 @@ static inline void *lpool_get(lpool *pool, lpool_handle handle) {
   return (uint8_t *)pool->elements + (pool->element_size * handle.index);
 }
 
-static inline void *lpool_get_ptr(lpool *pool, lpool_handle handle) {
-  if (!pool->flag_initialized || pool->count <= handle.index ||
-      pool->generations[handle.index] != handle.generation) {
-    le_error_critical("lpool_get_ptr: pool uninitialized or handle.index >= "
-                      "pool->count or generation mismatch ");
-    return NULL;
-  }
-  return (uint8_t *)pool->elements + (pool->element_size * handle.index);
-}
-
 static inline void *lpool_get_at(lpool *pool, size_t index) {
   if (!pool->flag_initialized || pool->count <= index) {
     le_error_critical(

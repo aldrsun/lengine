@@ -422,7 +422,7 @@ le_render_system_addr le_render_system_create(void) {
 void le_render_system_remove(le_render_system_addr render_system_addr) {
   le_render_system *render_system = le_render_system_get(render_system_addr);
   if (!render_system) {
-    le_error_critical("le_render_system_remove: render_system does not exist");
+    LE_ERROR_CRITICAL("le_render_system_remove: render_system does not exist");
     return;
   }
   le_render_system_reset(render_system_addr);
@@ -438,7 +438,7 @@ void le_render_system_reset(le_render_system_addr render_system_addr) {
   }
 
   if (!render_system->pool_render_context.flag_initialized) {
-    le_error_critical("le_render_system_reset: render system exist but "
+    LE_ERROR_CRITICAL("le_render_system_reset: render system exist but "
                       "pool_render_context uninitialized");
     return;
   }
@@ -467,7 +467,7 @@ le_render_context_create(le_render_system_addr render_system_addr,
                          le_render_context_type type) {
   le_render_system *render_system = le_render_system_get(render_system_addr);
   if (!render_system) {
-    le_error_critical("le_render_context_create: render_system does not exist");
+    LE_ERROR_CRITICAL("le_render_context_create: render_system does not exist");
     return (le_render_context_addr){0};
   }
   le_render_context_addr addr = {.system_addr = render_system_addr};
@@ -486,7 +486,7 @@ void le_render_context_init_batches(
   le_render_context *render_context =
       le_render_context_get(render_context_addr);
   if (!render_context) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_render_context_init_batches: render_context does not exist");
     return;
   }
@@ -506,7 +506,7 @@ void le_render_context_make_active(le_render_context_addr render_context_addr) {
   le_render_context *render_context =
       le_render_context_get(render_context_addr);
   if (!render_context) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_render_context_make_active: render_context does not exist");
     return;
   }
@@ -518,7 +518,7 @@ void le_render_context_make_deactive(
   le_render_context *render_context =
       le_render_context_get(render_context_addr);
   if (!render_context) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_render_context_make_deactive: render_context does not exist");
     return;
   }
@@ -532,7 +532,7 @@ void le_render_context_remove(le_render_context_addr render_context_addr) {
   le_render_context *render_context =
       le_render_context_get(render_context_addr);
   if (!render_context) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_render_context_remove: render_context does not exist");
     return;
   }
@@ -556,7 +556,7 @@ void le_render_context_reset(le_render_context_addr render_context_addr) {
     return;
   }
   if (!render_context->pool_renderable.flag_initialized) {
-    le_error_critical("le_render_context_reset: render_context exist but "
+    LE_ERROR_CRITICAL("le_render_context_reset: render_context exist but "
                       "pool_renderable uninitialized");
     return;
   }
@@ -576,7 +576,7 @@ void le_render_context_reset(le_render_context_addr render_context_addr) {
 void le_renderable_reserve(le_render_context_addr context_addr, size_t size) {
   le_render_context *context = le_render_context_get(context_addr);
   if (!context) {
-    le_error_critical("le_renderable_reserve: render_context does not exist");
+    LE_ERROR_CRITICAL("le_renderable_reserve: render_context does not exist");
     return;
   }
 
@@ -588,7 +588,7 @@ le_renderable_create(le_render_context_addr render_context_addr) {
   le_render_context *render_context =
       le_render_context_get(render_context_addr);
   if (!render_context) {
-    le_error_critical("le_renderable_create: render_context does not exist");
+    LE_ERROR_CRITICAL("le_renderable_create: render_context does not exist");
     return (le_renderable_addr){0};
   }
   le_renderable_addr new_renderable_addr = {
@@ -606,7 +606,7 @@ le_renderable_addr *
 le_renderable_create_bulk(le_render_context_addr context_addr, size_t count) {
   le_render_context *render_context = le_render_context_get(context_addr);
   if (!render_context) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_renderable_create_bulk: render_context does not exist");
     return NULL;
   }
@@ -648,14 +648,14 @@ static void le_renderable_remove_ptr(le_renderable *renderable) {
 void le_renderable_remove(le_renderable_addr renderable_addr) {
   le_renderable *renderable = le_renderable_get(renderable_addr);
   if (!renderable) {
-    le_error_critical("le_renderable_remove: renderable does not exist");
+    LE_ERROR_CRITICAL("le_renderable_remove: renderable does not exist");
     return;
   }
   le_renderable_remove_ptr(renderable);
   le_render_context *render_context =
       le_render_context_get(renderable_addr.context_addr);
   if (!render_context) {
-    le_error_critical("le_renderable_remove: renderable exists but its "
+    LE_ERROR_CRITICAL("le_renderable_remove: renderable exists but its "
                       "render_context does not");
     return;
   }
@@ -680,7 +680,7 @@ void le_renderable_text_ex_reset(le_renderable_text_ex *text_ex) {
 Vector2 le_renderable_ui_get_position(le_renderable_addr renderable_addr) {
   le_renderable *renderable = le_renderable_get(renderable_addr);
   if (!renderable) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_renderable_ui_get_position: renderable does not exist");
     return (Vector2){0};
   }
@@ -698,7 +698,7 @@ Vector2 le_renderable_ui_get_position(le_renderable_addr renderable_addr) {
     break;
   default:
 #ifdef LE_DEBUG
-    le_error_critical("Unhandled type for renderable_set_position");
+    LE_ERROR_CRITICAL("Unhandled type for renderable_set_position");
     return (Vector2){0};
 #endif
     break;
@@ -710,7 +710,7 @@ void le_renderable_ui_set_position(le_renderable_addr renderable_addr,
                                    Vector2 position) {
   le_renderable *renderable = le_renderable_get(renderable_addr);
   if (!renderable) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_renderable_ui_set_position: renderable does not exist");
     return;
   }
@@ -728,7 +728,7 @@ void le_renderable_ui_set_position(le_renderable_addr renderable_addr,
     break;
   default:
 #ifdef LE_DEBUG
-    le_error_critical("Unhandled type for renderable_set_position");
+    LE_ERROR_CRITICAL("Unhandled type for renderable_set_position");
     return;
 #endif
     break;
@@ -739,7 +739,7 @@ void le_renderable_ui_move(le_renderable_addr renderable_addr,
                            Vector2 displacement) {
   le_renderable *renderable = le_renderable_get(renderable_addr);
   if (!renderable) {
-    le_error_critical("le_renderable_ui_move: renderable does not exist");
+    LE_ERROR_CRITICAL("le_renderable_ui_move: renderable does not exist");
     return;
   }
   switch (renderable->type) {
@@ -756,7 +756,7 @@ void le_renderable_ui_move(le_renderable_addr renderable_addr,
     break;
   default:
 #ifdef LE_DEBUG
-    le_error_critical("Unhandled type for renderable_move");
+    LE_ERROR_CRITICAL("Unhandled type for renderable_move");
     return;
 #endif
     break;
@@ -767,7 +767,7 @@ void le_renderable_ui_set_size(le_renderable_addr renderable_addr,
                                Vector2 size) {
   le_renderable *renderable = le_renderable_get(renderable_addr);
   if (!renderable) {
-    le_error_critical("le_renderable_ui_set_size: renderable does not exist");
+    LE_ERROR_CRITICAL("le_renderable_ui_set_size: renderable does not exist");
     return;
   }
 
@@ -785,7 +785,7 @@ void le_renderable_ui_set_size(le_renderable_addr renderable_addr,
     break;
   default:
 #ifdef LE_DEBUG
-    le_error_critical("Unhandled type for renderable_set_size");
+    LE_ERROR_CRITICAL("Unhandled type for renderable_set_size");
     return;
 #endif
     break;
@@ -806,7 +806,7 @@ void le_renderable_rectangle_v_move(le_renderable_rectangle_v *rectangle_v,
 void le_renderable_rectangle_v_set_size(__attribute__((unused))
                                         le_renderable_rectangle_v *rectangle_v,
                                         __attribute__((unused)) Vector2 size) {
-  le_error_critical("le_renderable_rectangle_v_set_size did not implement yet");
+  LE_ERROR_CRITICAL("le_renderable_rectangle_v_set_size did not implement yet");
 }
 
 void le_renderable_text_set_position(le_renderable_text *text,
@@ -822,7 +822,7 @@ void le_renderable_text_move(le_renderable_text *text, Vector2 displacement) {
 void le_renderable_text_set_size(__attribute__((unused))
                                  le_renderable_text *text,
                                  __attribute__((unused)) Vector2 size) {
-  le_error_critical("le_renderable_text_set_size did not implement yet");
+  LE_ERROR_CRITICAL("le_renderable_text_set_size did not implement yet");
 }
 
 void le_renderable_button_initialize(le_renderable_button *button) {
@@ -884,7 +884,7 @@ void le_renderable_button_change_state(
     le_renderable_button_state button_state) {
   le_renderable *renderable = le_renderable_get(renderable_addr);
   if (!renderable) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_renderable_button_change_state: renderable does not exist");
     return;
   }
@@ -926,7 +926,7 @@ void le_renderable_button_change_state(
 void le_render_system_render(le_render_system_addr render_system_addr) {
   le_render_system *render_system = le_render_system_get(render_system_addr);
   if (!render_system) {
-    le_error_critical("le_render_system_render: render_system does not exist");
+    LE_ERROR_CRITICAL("le_render_system_render: render_system does not exist");
     return;
   }
 
@@ -994,7 +994,7 @@ void le_render_context_render_ptr(le_render_context *render_context) {
         }
         break;
       default:
-        le_error_critical("unhandled 2D renderable type");
+        LE_ERROR_CRITICAL("unhandled 2D renderable type");
         continue;
         break;
       }
@@ -1010,7 +1010,7 @@ void le_render_context_render_ptr(le_render_context *render_context) {
         (le_renderable *)render_context->pool_renderable.elements,
         renderable_count);
   } else {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_render_context_render_ptr: unhandled render_context type");
     return;
   }

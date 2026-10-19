@@ -9,36 +9,28 @@
 #include "address.h"
 #include "lpool.h"
 
-#define LE_ANIMATION_ON_FINISH_DATA_SIZE 64
-#define LE_ANIMATION_MAX_DATA_SIZE 128
-
-typedef enum {
-  LE_ANIMATION_UNDEFINED,
-  LE_ANIMATION_UI,
-  LE_ANIMATION_PHYSICS,
-} le_animation_type;
-
-typedef struct {
-  Vector2 move;
-  float delay;
-  float duration;
-} le_animation_ui_move_create_data;
-
-typedef struct {
-  Vector2 speed;
-  le_ui_element_addr element_addr;
-} le_animation_ui_move;
-
-typedef struct {
-  le_animation_type type;
+typedef struct le_animation le_animation;
+typedef struct le_animation {
+  void *data_on_update;
+  void *data_on_finish;
+  void (*callback_on_update)(le_animation *animation, void *data, float dt);
+  void (*callback_on_finish)(void *data);
   float delay;
   float duration_left;
-  int flag_paused;
-  int flag_finished;
-  union {
-    le_animation_ui_move ui_move;
-  };
+  uint8_t flag_paused;
+  uint8_t flag_finished;
 } le_animation;
+
+typedef struct {
+  void *data_on_update;
+  void *data_on_finish;
+  size_t data_on_update_size;
+  size_t data_on_finish_size;
+  void (*callback_on_update)(le_animation *animation, void *data, float dt);
+  void (*callback_on_finish)(void *data);
+  float delay;
+  float duration;
+} le_animation_create_data;
 
 typedef struct {
   lpool pool_animation;
@@ -62,16 +54,10 @@ void le_animation_update_ui_move(le_animation *animation, float dt);
 void le_animation_reserve(le_animation_system_addr animation_system_addr,
                           size_t count);
 le_animation_addr
-le_animation_create(le_animation_system_addr animation_system_addr);
+le_animation_create(le_animation_system_addr animation_system_addr,
+                    le_animation_create_data *animation_create_data);
 void le_animation_remove_if_exists(le_animation_addr animation_addr);
 void le_animation_remove(le_animation_addr animation_addr);
-
-le_animation_addr
-le_animation_create_ui_move(le_animation_system_addr animation_system_addr,
-                            le_animation_ui_move_create_data *animation_data,
-                            le_ui_element_addr element_addr);
-void le_animation_ui_on_finish(le_ui_element_addr element_addr,
-                               le_animation_addr animation_addr);
 
 void le_animation_pause(le_animation_addr animation_addr);
 void le_animation_continue(le_animation_addr animation_addr);

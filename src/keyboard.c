@@ -28,7 +28,7 @@ void le_keyboard_binding_add(KeyboardKey key, le_keyboard_key_state key_state,
 #endif
 
   if (le_keyboard_binding_find(key, key_state, event_type) != -1) {
-    le_error_critical("keybinding already exists! keyboard_binding_add");
+    LE_ERROR_CRITICAL("keybinding already exists! keyboard_binding_add");
     return;
   }
 
@@ -56,7 +56,7 @@ void le_keyboard_binding_remove(KeyboardKey key,
                                 size_t event_type) {
   int binding_index = le_keyboard_binding_find(key, key_state, event_type);
   if (binding_index == -1) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "keybinding could not found to remove. keyboard_binding_remove");
     return;
   }

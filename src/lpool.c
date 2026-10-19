@@ -30,7 +30,7 @@ void lpool_init(lpool *pool, size_t element_size) {
 
 void lpool_reserve(lpool *pool, size_t size) {
   if (!pool->flag_initialized) {
-    le_error_critical("lpool_reserve: pool is uninitialized");
+    LE_ERROR_CRITICAL("lpool_reserve: pool is uninitialized");
     return;
   }
   if (size <= pool->capacity) {
@@ -53,7 +53,7 @@ void lpool_reserve(lpool *pool, size_t size) {
 
 lpool_handle lpool_add(lpool *pool) {
   if (!pool->flag_initialized) {
-    le_error_critical("lpool_add called on unitialized lpool");
+    LE_ERROR_CRITICAL("lpool_add called on unitialized lpool");
     return (lpool_handle){0};
   }
 
@@ -91,7 +91,8 @@ lpool_handle lpool_add(lpool *pool) {
                         .generation = pool->generations[added_index]};
 }
 
-static inline void lpool_remove_without_check(lpool *pool, lpool_handle handle) {
+static inline void lpool_remove_without_check(lpool *pool,
+                                              lpool_handle handle) {
   pool->occupied[handle.index] = 0;
   pool->generations[handle.index]++;
   if (pool->unoccupied_count == pool->unoccupied_capacity) {
@@ -114,7 +115,7 @@ void lpool_remove_if_exists(lpool *pool, lpool_handle handle) {
 
 void lpool_remove(lpool *pool, lpool_handle handle) {
   if (!lpool_get(pool, handle)) {
-    le_error_critical("lpool_remove: lpool_get failed");
+    LE_ERROR_CRITICAL("lpool_remove: lpool_get failed");
     return;
   }
 
@@ -123,7 +124,7 @@ void lpool_remove(lpool *pool, lpool_handle handle) {
 
 void lpool_clear(lpool *pool) {
   if (!pool) {
-    le_error_critical("lpool_clear: pool does not exist");
+    LE_ERROR_CRITICAL("lpool_clear: pool does not exist");
     return;
   }
 
@@ -139,7 +140,7 @@ void lpool_clear(lpool *pool) {
 void lpool_free(lpool *pool) {
   if (pool) {
     if (!pool->flag_initialized) {
-      le_error_critical("lpool_free called on unitialized lpool");
+      LE_ERROR_CRITICAL("lpool_free called on unitialized lpool");
       return;
     }
     if (pool->elements) {
@@ -156,7 +157,7 @@ void lpool_free(lpool *pool) {
     }
     *pool = (lpool){0};
   } else {
-    le_error_critical("lpool_free called with NULL");
+    LE_ERROR_CRITICAL("lpool_free called with NULL");
     return;
   }
 }

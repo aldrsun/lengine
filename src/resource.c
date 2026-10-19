@@ -56,7 +56,7 @@ void le_resource_system_free(le_resource_system_addr system_addr) {
   }
   le_resource_system *system = &le_resource_manager.systems[system_addr];
   if (!system) {
-    le_error_critical("this resource system does not exist");
+    LE_ERROR_CRITICAL("this resource system does not exist");
   }
   for (size_t i = 0; i < system->font_list.capacity; i++) {
     le_resource_font *font = &system->font_list.fonts[i];
@@ -86,11 +86,11 @@ void le_resource_texture_reserve(le_resource_system_addr system_addr,
                                  size_t capacity) {
   if (le_resource_manager.count < system_addr) {
     le_error_not_found("resource system");
-    le_error_critical("this resource system does not exist");
+    LE_ERROR_CRITICAL("this resource system does not exist");
   }
   le_resource_system *system = &le_resource_manager.systems[system_addr];
   if (!system) {
-    le_error_critical("this resource system does not exist");
+    LE_ERROR_CRITICAL("this resource system does not exist");
   }
 
   if (capacity <= system->texture_list.capacity) {
@@ -110,11 +110,11 @@ void le_resource_texture_load(le_resource_system_addr system_addr, size_t label,
                               const char *file) {
   if (le_resource_manager.count < system_addr) {
     le_error_not_found("resource system");
-    le_error_critical("this resource system does not exist");
+    LE_ERROR_CRITICAL("this resource system does not exist");
   }
   le_resource_system *system = &le_resource_manager.systems[system_addr];
   if (!system) {
-    le_error_critical("this resource system does not exist");
+    LE_ERROR_CRITICAL("this resource system does not exist");
   }
 
   if (system->texture_list.capacity <= label) {
@@ -125,7 +125,7 @@ void le_resource_texture_load(le_resource_system_addr system_addr, size_t label,
   texture->texture = LoadTexture(file);
   if (!texture->texture.id) {
     TraceLog(LOG_ERROR, "Tried to load %s as a texture", file);
-    le_error_critical("Error: LoadTexture(file)");
+    LE_ERROR_CRITICAL("Error: LoadTexture(file)");
   }
   texture->flag_is_loaded = 1;
 }
@@ -134,11 +134,11 @@ void le_resource_font_reserve(le_resource_system_addr system_addr,
                               size_t capacity) {
   if (le_resource_manager.count < system_addr) {
     le_error_not_found("resource system");
-    le_error_critical("this resource system does not exist");
+    LE_ERROR_CRITICAL("this resource system does not exist");
   }
   le_resource_system *system = &le_resource_manager.systems[system_addr];
   if (!system) {
-    le_error_critical("this resource system does not exist");
+    LE_ERROR_CRITICAL("this resource system does not exist");
   }
 
   if (capacity <= system->font_list.capacity) {
@@ -158,16 +158,16 @@ void le_resource_font_load(le_resource_system_addr system_addr, size_t label,
                            const char *file) {
   if (le_resource_manager.count < system_addr) {
     le_error_not_found("resource system");
-    le_error_critical("this resource system does not exist");
+    LE_ERROR_CRITICAL("this resource system does not exist");
   }
   le_resource_system *system = &le_resource_manager.systems[system_addr];
   if (!system) {
-    le_error_critical("this resource system does not exist");
+    LE_ERROR_CRITICAL("this resource system does not exist");
   }
 
   if (system->font_list.capacity <= label) {
     le_error_out_of_bounds("font list");
-    le_error_critical("tried to load font with font_list.capacity <= label");
+    LE_ERROR_CRITICAL("tried to load font with font_list.capacity <= label");
   }
 
   int codepoints[MAX_CODEPOINTS];

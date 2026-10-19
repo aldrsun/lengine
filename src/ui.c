@@ -5,14 +5,15 @@
 #include <raylib.h>
 #include <raymath.h>
 
-#include "container.h"
 #include "event.h"
+#include "lerror.h"
 #include "lmemory.h"
 
 // CONTAINER FUNCTIONS
 // {
 
-static inline void le_ui_element_destroy_now(le_ui_element_addr ui_element_addr);
+static inline void
+le_ui_element_destroy_now(le_ui_element_addr ui_element_addr);
 
 le_ui_system_list le_ui_manager = {0};
 
@@ -53,7 +54,7 @@ le_ui_system_create(le_render_system_addr render_system_addr,
 void le_ui_system_remove(le_ui_system_addr ui_system_addr) {
   le_ui_system *ui_system = le_ui_system_get(ui_system_addr);
   if (!ui_system) {
-    le_error_critical("le_ui_system_remove: ui_system does not exist");
+    LE_ERROR_CRITICAL("le_ui_system_remove: ui_system does not exist");
     return;
   }
   le_ui_system_reset(ui_system_addr);
@@ -66,12 +67,12 @@ void le_ui_system_remove(le_ui_system_addr ui_system_addr) {
 void le_ui_system_reset(le_ui_system_addr ui_system_addr) {
   le_ui_system *ui_system = le_ui_system_get(ui_system_addr);
   if (!ui_system) {
-    le_error_critical("le_ui_system_reset: ui_system does not exist");
+    LE_ERROR_CRITICAL("le_ui_system_reset: ui_system does not exist");
     return;
   }
 
   if (!ui_system->pool_ui_context.flag_initialized) {
-    le_error_critical("le_ui_system_reset: pool_ui_context is not initialized");
+    LE_ERROR_CRITICAL("le_ui_system_reset: pool_ui_context is not initialized");
     return;
   }
 
@@ -104,7 +105,7 @@ static void le_ui_event_state_forget(le_ui_element_addr *ui_element_addr) {
 void le_ui_system_apply_element_remove(le_ui_system_addr ui_system_addr) {
   le_ui_system *ui_system = le_ui_system_get(ui_system_addr);
   if (!ui_system) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_ui_system_apply_element_remove: ui_system does not exist");
     return;
   }
@@ -129,7 +130,7 @@ void le_ui_system_apply_element_remove(le_ui_system_addr ui_system_addr) {
     le_ui_context *ui_context =
         le_ui_context_get(ui_element_addr->context_addr);
     if (!ui_context) {
-      le_error_critical("le_ui_system_apply_element_remove: element exists but "
+      LE_ERROR_CRITICAL("le_ui_system_apply_element_remove: element exists but "
                         "ui_context does not exist");
       lpool_clear(&ui_system->pool_element_remove_queue);
       return;
@@ -143,7 +144,7 @@ void le_ui_system_apply_element_remove(le_ui_system_addr ui_system_addr) {
 le_ui_context_addr le_ui_context_create(le_ui_system_addr ui_system_addr) {
   le_ui_system *ui_system = le_ui_system_get(ui_system_addr);
   if (!ui_system) {
-    le_error_critical("le_ui_context_create: ui_system does not exist");
+    LE_ERROR_CRITICAL("le_ui_context_create: ui_system does not exist");
     return (le_ui_context_addr){0};
   }
 
@@ -164,7 +165,7 @@ le_ui_context_addr le_ui_context_create(le_ui_system_addr ui_system_addr) {
 void le_ui_context_make_active(le_ui_context_addr ui_context_addr) {
   le_ui_context *ui_context = le_ui_context_get(ui_context_addr);
   if (!ui_context) {
-    le_error_critical("le_ui_context_make_active: ui_context does not exist");
+    LE_ERROR_CRITICAL("le_ui_context_make_active: ui_context does not exist");
   }
   ui_context->flag_handle_events = 1;
 
@@ -182,6 +183,11 @@ void le_ui_context_make_active(le_ui_context_addr ui_context_addr) {
       if (!animation_addr) {
         continue;
       }
+      if (!le_animation_get(*animation_addr)) {
+        lpool_remove(&ui_element->pool_animation_addr,
+                     lpool_handle_at(&ui_element->pool_animation_addr, ianim));
+        continue;
+      }
       le_animation_continue(*animation_addr);
     }
   }
@@ -192,27 +198,9 @@ void le_ui_context_make_active(le_ui_context_addr ui_context_addr) {
 void le_ui_context_make_deactive(le_ui_context_addr ui_context_addr) {
   le_ui_context *ui_context = le_ui_context_get(ui_context_addr);
   if (!ui_context) {
-    le_error_critical("le_ui_context_make_deactive: ui_context does not exist");
+    LE_ERROR_CRITICAL("le_ui_context_make_deactive: ui_context does not exist");
   }
   ui_context->flag_handle_events = 0;
-
-  size_t element_count = ui_context->pool_ui_element.count;
-  for (size_t ielement = 0; ielement < element_count; ielement++) {
-    le_ui_element *ui_element = le_ui_element_get_at(ui_context, ielement);
-    if (!ui_element) {
-      continue;
-    }
-
-    size_t animation_count = ui_element->pool_animation_addr.count;
-    for (size_t ianim = 0; ianim < animation_count; ianim++) {
-      le_animation_addr *animation_addr = (le_animation_addr *)lpool_get_at(
-          &ui_element->pool_animation_addr, ianim);
-      if (!animation_addr) {
-        continue;
-      }
-      le_animation_pause(*animation_addr);
-    }
-  }
 
   le_render_context_make_deactive(ui_context->render_context_addr);
 }
@@ -220,13 +208,13 @@ void le_ui_context_make_deactive(le_ui_context_addr ui_context_addr) {
 void le_ui_context_remove(le_ui_context_addr ui_context_addr) {
   le_ui_system *ui_system = le_ui_system_get(ui_context_addr.system_addr);
   if (!ui_system) {
-    le_error_critical("le_ui_context_remove: ui_system does not exist");
+    LE_ERROR_CRITICAL("le_ui_context_remove: ui_system does not exist");
     return;
   }
 
   le_ui_context *ui_context = le_ui_context_get(ui_context_addr);
   if (!ui_context) {
-    le_error_critical("le_ui_context_remove: ui_context does not exist");
+    LE_ERROR_CRITICAL("le_ui_context_remove: ui_context does not exist");
     return;
   }
 
@@ -240,12 +228,12 @@ void le_ui_context_remove(le_ui_context_addr ui_context_addr) {
 void le_ui_context_reset(le_ui_context_addr ui_context_addr) {
   le_ui_context *ui_context = le_ui_context_get(ui_context_addr);
   if (!ui_context) {
-    le_error_critical("le_ui_context_reset: ui_context does not exist");
+    LE_ERROR_CRITICAL("le_ui_context_reset: ui_context does not exist");
     return;
   }
 
   if (!ui_context->pool_ui_element.flag_initialized) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_ui_context_reset: pool_ui_element is not initialized");
     return;
   }
@@ -264,10 +252,11 @@ void le_ui_context_reset(le_ui_context_addr ui_context_addr) {
   le_render_context_reset(ui_context->render_context_addr);
 }
 
-le_ui_element_addr le_ui_element_create(le_ui_context_addr ui_context_addr, int flag_create_renderable) {
+le_ui_element_addr le_ui_element_create(le_ui_context_addr ui_context_addr,
+                                        int flag_create_renderable) {
   le_ui_context *ui_context = le_ui_context_get(ui_context_addr);
   if (!ui_context) {
-    le_error_critical("le_ui_element_create: ui_context_does not exist");
+    LE_ERROR_CRITICAL("le_ui_element_create: ui_context_does not exist");
     return (le_ui_element_addr){0};
   }
 
@@ -279,7 +268,7 @@ le_ui_element_addr le_ui_element_create(le_ui_context_addr ui_context_addr, int 
   new_ui_element_addr.element = new_element_handle;
 
   le_ui_element *new_element =
-    le_ui_element_get_at(ui_context, new_element_handle.index);
+      le_ui_element_get_at(ui_context, new_element_handle.index);
 
   if (flag_create_renderable) {
     le_renderable_addr renderable_addr =
@@ -295,14 +284,14 @@ le_ui_element_addr le_ui_element_create(le_ui_context_addr ui_context_addr, int 
 void le_ui_element_disable(le_ui_element_addr ui_element_addr) {
   le_ui_element *ui_element = le_ui_element_get(ui_element_addr);
   if (!ui_element) {
-    le_error_critical("le_ui_element_disable: ui_element does not exist");
+    LE_ERROR_CRITICAL("le_ui_element_disable: ui_element does not exist");
     return;
   }
   ui_element->flag_handle_events = 0;
 
   le_renderable *renderable = le_ui_element_get_renderable_ptr(ui_element_addr);
   if (!renderable) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_ui_element_enable: ui_element's renderable does not exist");
     return;
   }
@@ -312,14 +301,14 @@ void le_ui_element_disable(le_ui_element_addr ui_element_addr) {
 void le_ui_element_enable(le_ui_element_addr ui_element_addr) {
   le_ui_element *ui_element = le_ui_element_get(ui_element_addr);
   if (!ui_element) {
-    le_error_critical("le_ui_element_enable: ui_element does not exist");
+    LE_ERROR_CRITICAL("le_ui_element_enable: ui_element does not exist");
     return;
   }
   ui_element->flag_handle_events = 1;
 
   le_renderable *renderable = le_ui_element_get_renderable_ptr(ui_element_addr);
   if (!renderable) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_ui_element_enable: ui_element's renderable does not exist");
     return;
   }
@@ -330,13 +319,13 @@ void le_ui_element_set_position(le_ui_element_addr ui_element_addr,
                                 Vector2 position) {
   le_ui_context *ui_context = le_ui_context_get(ui_element_addr.context_addr);
   if (!ui_context) {
-    le_error_critical("le_ui_element_set_position: ui_context does not exist");
+    LE_ERROR_CRITICAL("le_ui_element_set_position: ui_context does not exist");
     return;
   }
 
   le_ui_element *ui_element = le_ui_element_get(ui_element_addr);
   if (!ui_element) {
-    le_error_critical("le_ui_element_set_position: ui_element does not exist");
+    LE_ERROR_CRITICAL("le_ui_element_set_position: ui_element does not exist");
     return;
   }
 
@@ -353,13 +342,13 @@ void le_ui_element_move(le_ui_element_addr ui_element_addr,
                         Vector2 displacement) {
   le_ui_context *ui_context = le_ui_context_get(ui_element_addr.context_addr);
   if (!ui_context) {
-    le_error_critical("le_ui_element_move: ui_context does not exist");
+    LE_ERROR_CRITICAL("le_ui_element_move: ui_context does not exist");
     return;
   }
 
   le_ui_element *ui_element = le_ui_element_get(ui_element_addr);
   if (!ui_element) {
-    le_error_critical("le_ui_element_move: ui_element does not exist");
+    LE_ERROR_CRITICAL("le_ui_element_move: ui_element does not exist");
     return;
   }
 
@@ -376,20 +365,20 @@ void le_ui_element_move(le_ui_element_addr ui_element_addr,
 
 void le_ui_element_set_size(le_ui_element_addr ui_element_addr, Vector2 size) {
   if (size.x <= 0.0f || size.y <= 0.0f) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_ui_element_set_size: size.x and size.y must be positive");
     return;
   }
 
   le_ui_context *ui_context = le_ui_context_get(ui_element_addr.context_addr);
   if (!ui_context) {
-    le_error_critical("le_ui_element_set_size: ui_context does not exist");
+    LE_ERROR_CRITICAL("le_ui_element_set_size: ui_context does not exist");
     return;
   }
 
   le_ui_element *ui_element = le_ui_element_get(ui_element_addr);
   if (!ui_element) {
-    le_error_critical("le_ui_element_set_size: ui_element does not exist");
+    LE_ERROR_CRITICAL("le_ui_element_set_size: ui_element does not exist");
     return;
   }
 
@@ -406,37 +395,150 @@ void le_ui_element_set_size(le_ui_element_addr ui_element_addr, Vector2 size) {
   ui_element->size = size;
 }
 
-le_animation_addr
-le_ui_element_animate(le_ui_element_addr ui_element_addr,
-                      le_animation_ui_move_create_data *animation_data) {
+// { ANIMATION
+void le_ui_context_animations_pause(le_ui_context_addr ui_context_addr) {
+  le_ui_context *ui_context = le_ui_context_get(ui_context_addr);
+  if (!ui_context) {
+    LE_ERROR_CRITICAL(
+        "le_ui_context_animations_pause: ui_context does not exist");
+  }
+
+  size_t element_count = ui_context->pool_ui_element.count;
+  for (size_t ielement = 0; ielement < element_count; ielement++) {
+    le_ui_element *ui_element = le_ui_element_get_at(ui_context, ielement);
+    if (!ui_element) {
+      continue;
+    }
+
+    size_t animation_count = ui_element->pool_animation_addr.count;
+    for (size_t ianim = 0; ianim < animation_count; ianim++) {
+      le_animation_addr *animation_addr = (le_animation_addr *)lpool_get_at(
+          &ui_element->pool_animation_addr, ianim);
+      if (!animation_addr) {
+        continue;
+      }
+      if (!le_animation_get(*animation_addr)) {
+        lpool_remove(&ui_element->pool_animation_addr,
+                     lpool_handle_at(&ui_element->pool_animation_addr, ianim));
+        continue;
+      }
+      le_animation_pause(*animation_addr);
+    }
+  }
+}
+
+void le_ui_context_animations_continue(le_ui_context_addr ui_context_addr) {
+  le_ui_context *ui_context = le_ui_context_get(ui_context_addr);
+  if (!ui_context) {
+    LE_ERROR_CRITICAL(
+        "le_ui_context_animations_continue: ui_context does not exist");
+  }
+
+  size_t element_count = ui_context->pool_ui_element.count;
+  for (size_t ielement = 0; ielement < element_count; ielement++) {
+    le_ui_element *ui_element = le_ui_element_get_at(ui_context, ielement);
+    if (!ui_element) {
+      continue;
+    }
+
+    size_t animation_count = ui_element->pool_animation_addr.count;
+    for (size_t ianim = 0; ianim < animation_count; ianim++) {
+      le_animation_addr *animation_addr = (le_animation_addr *)lpool_get_at(
+          &ui_element->pool_animation_addr, ianim);
+      if (!animation_addr) {
+        continue;
+      }
+      if (!le_animation_get(*animation_addr)) {
+        lpool_remove(&ui_element->pool_animation_addr,
+                     lpool_handle_at(&ui_element->pool_animation_addr, ianim));
+        continue;
+      }
+      le_animation_continue(*animation_addr);
+    }
+  }
+}
+
+void le_ui_animation_create_move(Vector2 move, float duration, float delay,
+                                 le_ui_element_addr ui_element_addr) {
   le_ui_system *ui_system =
       le_ui_system_get(ui_element_addr.context_addr.system_addr);
   if (!ui_system) {
-    le_error_critical("le_ui_element_animate: ui_system does not exist");
-    return (le_animation_addr){0};
+    LE_ERROR_CRITICAL("le_ui_animation_create_move: ui_system does not exist");
+    return;
+  }
+
+  if (!le_animation_system_get(ui_system->animation_system_addr)) {
+    LE_ERROR_CRITICAL(
+        "le_ui_animation_create_move: animation_system does not exist");
+    return;
+  }
+
+  if (!(duration > 0.0f)) {
+    LE_ERROR_CRITICAL("le_ui_animation_create_move: duration must be positive");
+    return;
   }
 
   le_ui_element *ui_element = le_ui_element_get(ui_element_addr);
   if (!ui_element) {
-    le_error_critical("le_ui_element_animate: ui_element does not exist");
+    LE_ERROR_CRITICAL("le_ui_animation_create_move: ui_element does not exist");
+    return;
   }
 
-  le_animation_addr animation_addr = le_animation_create_ui_move(
-      ui_system->animation_system_addr, animation_data, ui_element_addr);
+  if (!ui_element->flag_renderable_exists) {
+    LE_ERROR_CRITICAL(
+        "le_ui_animation_create_move: ui_element's renderable does not exist");
+    return;
+  }
 
-  lpool_handle new_animation_entry_handle =
-      lpool_add(&ui_element->pool_animation_addr);
-  le_animation_addr *new_animation_entry = (le_animation_addr *)lpool_get(
-      &ui_element->pool_animation_addr, new_animation_entry_handle);
-  *new_animation_entry = animation_addr;
+  Vector2 current_position =
+      le_renderable_ui_get_position(ui_element->renderable_addr);
 
-  return animation_addr;
+  le_ui_animation_move animation_move = (le_ui_animation_move){
+      .speed = (Vector2){(move.x - current_position.x) / duration,
+                         (move.y - current_position.y) / duration},
+      .ui_element_addr = ui_element_addr,
+  };
+
+  le_animation_create_data animation_create_data = (le_animation_create_data){
+      .callback_on_update = le_ui_animation_move_on_update,
+      .data_on_update = &animation_move,
+      .data_on_update_size = sizeof(le_ui_animation_move),
+      .delay = delay,
+      .duration = duration,
+  };
+
+  le_animation_create(ui_system->animation_system_addr, &animation_create_data);
 }
 
-static inline void le_ui_element_destroy_now(le_ui_element_addr ui_element_addr) {
+void le_ui_animation_move_on_update(le_animation *animation,
+                                    void *animation_move_vptr, float dt) {
+  le_ui_animation_move *animation_move =
+      (le_ui_animation_move *)animation_move_vptr;
+
+  le_ui_element *element = le_ui_element_get(animation_move->ui_element_addr);
+  if (!element) {
+    animation->flag_finished = 1;
+    return;
+  }
+
+  le_ui_context *ui_context =
+      le_ui_context_get(animation_move->ui_element_addr.context_addr);
+  if (!ui_context) {
+    LE_ERROR_CRITICAL(
+        "le_ui_animation_move_on_update: ui_context does not exist");
+    return;
+  }
+
+  le_ui_element_move(animation_move->ui_element_addr,
+                     Vector2Scale(animation_move->speed, dt));
+}
+// } ANIMATION
+
+static inline void
+le_ui_element_destroy_now(le_ui_element_addr ui_element_addr) {
   le_ui_element *ui_element = le_ui_element_get(ui_element_addr);
   if (!ui_element) {
-    le_error_critical("le_ui_element_destroy_now: element does not exist");
+    LE_ERROR_CRITICAL("le_ui_element_destroy_now: element does not exist");
     return;
   }
 
@@ -446,10 +548,24 @@ static inline void le_ui_element_destroy_now(le_ui_element_addr ui_element_addr)
 
   le_ui_context *ui_context = le_ui_context_get(ui_element_addr.context_addr);
   if (!ui_context) {
-    le_error_critical("le_ui_element_destroy_now: element exists but "
+    LE_ERROR_CRITICAL("le_ui_element_destroy_now: element exists but "
                       "ui_context does not exist");
     return;
   }
+
+  size_t animation_count = ui_element->pool_animation_addr.count;
+  for (size_t ianim = 0; ianim < animation_count; ianim++) {
+    le_animation_addr *animation_addr = (le_animation_addr *)lpool_get_at(
+        &ui_element->pool_animation_addr, ianim);
+    if (!animation_addr) {
+      continue;
+    }
+    if (!le_animation_get(*animation_addr)) {
+      continue;
+    }
+    le_animation_remove(*animation_addr);
+  }
+
   lpool_free(&ui_element->pool_animation_addr);
   lpool_remove(&ui_context->pool_ui_element, ui_element_addr.element);
 }
@@ -458,13 +574,13 @@ void le_ui_element_remove(le_ui_element_addr ui_element_addr) {
   le_ui_system *ui_system =
       le_ui_system_get(ui_element_addr.context_addr.system_addr);
   if (!ui_system) {
-    le_error_critical("le_ui_element_remove: ui_system does not exist");
+    LE_ERROR_CRITICAL("le_ui_element_remove: ui_system does not exist");
     return;
   }
 
   le_ui_element *ui_element = le_ui_element_get(ui_element_addr);
   if (!ui_element) {
-    le_error_critical("le_ui_element_remove: ui_element does not exist");
+    LE_ERROR_CRITICAL("le_ui_element_remove: ui_element does not exist");
     return;
   }
 
@@ -494,12 +610,12 @@ void le_ui_element_remove(le_ui_element_addr ui_element_addr) {
 void le_ui_element_reset(le_ui_element_addr ui_element_addr) {
   le_ui_element *ui_element = le_ui_element_get(ui_element_addr);
   if (!ui_element) {
-    le_error_critical("le_ui_element_reset: ui_element does not exist");
+    LE_ERROR_CRITICAL("le_ui_element_reset: ui_element does not exist");
     return;
   }
 
   if (!ui_element->pool_animation_addr.flag_initialized) {
-    le_error_critical("le_ui_element_reset: ui_element's pool_animation_addr "
+    LE_ERROR_CRITICAL("le_ui_element_reset: ui_element's pool_animation_addr "
                       "is not initialized");
     return;
   }
@@ -522,7 +638,7 @@ void le_ui_element_reset(le_ui_element_addr ui_element_addr) {
       le_renderable_remove(ui_element->renderable_addr);
       break;
     default:
-      le_error_critical("le_ui_element_reset: element type did not implement");
+      LE_ERROR_CRITICAL("le_ui_element_reset: element type did not implement");
       return;
     }
   }
@@ -536,7 +652,7 @@ le_ui_button_create(le_ui_context_addr context_addr,
                     le_ui_button_create_data *button_create_data) {
   if (!(button_create_data->size.x > 0.0f) ||
       !(button_create_data->size.y > 0.0f)) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_ui_button_create: button's size.x and size.y must be positive");
     return (le_ui_element_addr){0};
   }
@@ -636,7 +752,7 @@ le_ui_button_create(le_ui_context_addr context_addr,
         .render_type = LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE,
         .render_data = (void *)texture_data};
   } else {
-    le_error_critical("le_ui_button_create: unknown render_type");
+    LE_ERROR_CRITICAL("le_ui_button_create: unknown render_type");
     return (le_ui_element_addr){0};
   }
   ui_element->position = button_create_data->position;
@@ -659,7 +775,7 @@ le_ui_element_addr le_ui_button_double_state_create(
       le_ui_button_create(context_addr, button2_create_data);
   if (lpool_handle_is_null(button1_addr.element) ||
       lpool_handle_is_null(button2_addr.element)) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_ui_button_double_state_create: button creation failed");
     return (le_ui_element_addr){0};
   }
@@ -680,14 +796,14 @@ le_ui_element_addr le_ui_button_double_state_create(
 void le_ui_button_double_state_change_state(le_ui_element_addr ui_element_addr,
                                             uint8_t state) {
   if (state > 1) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_ui_button_double_state_change_state: state should be 0 or 1");
     return;
   }
 
   le_ui_element *ui_element = le_ui_element_get(ui_element_addr);
   if (!ui_element) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_ui_button_double_state_change_state: ui_element does not exist");
     return;
   }
@@ -736,6 +852,7 @@ void le_ui_listeners_remove(void) {
   le_event_listener_remove(le_ui_listeners.le_ui_mouse_release_listener);
   le_event_listener_remove(le_ui_listeners.le_ui_mouse_rrelease_listener);
   le_event_listener_remove(le_ui_listeners.le_ui_mouse_drag_listener);
+  le_ui_listeners = (le_ui_listeners_data){0};
 }
 
 void le_ui_mouse_move(void *ui_system_addr_vptr, le_data *event_data) {
@@ -802,9 +919,8 @@ void le_ui_mouse_release(void *ui_system_addr_vptr, le_data *event_data) {
     le_ui_element *element = le_ui_element_get(le_ui_event_state.pressed);
     le_renderable_button_change_state(element->renderable_addr,
                                       LE_RENDERABLE_BUTTON_STATE_DEFAULT);
+    le_ui_event_state.is_pressed_exists = 0;
   }
-
-  le_ui_event_state.is_pressed_exists = 0;
 
   le_ui_mouse_handle_hover(ui_system_addr, mouse_position);
 }
@@ -829,7 +945,12 @@ void le_ui_mouse_rrelease(void *ui_system_addr_vptr, le_data *event_data) {
     }
   }
 
-  le_ui_event_state.is_rpressed_exists = 0;
+  if (le_ui_event_state.is_rpressed_exists) {
+    le_ui_element *element = le_ui_element_get(le_ui_event_state.pressed);
+    le_renderable_button_change_state(element->renderable_addr,
+                                      LE_RENDERABLE_BUTTON_STATE_DEFAULT);
+    le_ui_event_state.is_rpressed_exists = 0;
+  }
 
   le_ui_mouse_handle_hover(ui_system_addr, mouse_position);
 }
@@ -845,7 +966,7 @@ void le_ui_mouse_drag(__attribute__((unused)) void *ptr,
   le_ui_context *context =
       le_ui_context_get(le_ui_event_state.pressed.context_addr);
   if (!context) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_ui_mouse_drag: pressed element's ui_context does not exist");
     return;
   }
@@ -935,7 +1056,7 @@ void le_ui_mouse_handle_hover(le_ui_system_addr ui_system_addr,
       !le_ui_event_state.is_pressed_exists) {
     le_ui_element *element = le_ui_element_get(le_ui_event_state.hovered);
     if (!element) {
-      le_error_critical("le_ui_mouse_handle_hover: le_ui_event_state.hovered "
+      LE_ERROR_CRITICAL("le_ui_mouse_handle_hover: le_ui_event_state.hovered "
                         "is not a valid ui_element");
       return;
     }
@@ -953,7 +1074,7 @@ int le_ui_mouse_is_hovering(Vector2 mouse_position,
 
   le_ui_context *context = le_ui_context_get(ui_element_addr.context_addr);
   if (!context) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_ui_mouse_is_hovering: element exists but its context not");
     return 0;
   }
@@ -973,7 +1094,7 @@ void le_ui_mouse_hover_element_get(le_ui_system_addr ui_system_addr,
                                    Vector2 mouse_position) {
   le_ui_system *ui_system = le_ui_system_get(ui_system_addr);
   if (!ui_system) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_ui_mouse_hover_element_get: ui_system does not exist");
     return;
   }
@@ -982,13 +1103,10 @@ void le_ui_mouse_hover_element_get(le_ui_system_addr ui_system_addr,
     return;
 
   size_t ui_context_count = ui_system->pool_ui_context.count;
-  for (size_t icontext = ui_context_count - 1;; icontext--) {
+  for (size_t icontext = ui_context_count - 1; icontext-- > 0;) {
     le_ui_context *ui_context = le_ui_context_get_at(ui_system, icontext);
     if (!ui_context || !ui_context->flag_handle_events ||
         ui_context->pool_ui_element.count == 0) {
-      if (icontext == 0) {
-        break;
-      }
       continue;
     }
 
@@ -1003,13 +1121,10 @@ void le_ui_mouse_hover_element_get(le_ui_system_addr ui_system_addr,
     }
 
     size_t ui_element_count = ui_context->pool_ui_element.count;
-    for (size_t ielement = ui_element_count - 1;; ielement--) {
+    for (size_t ielement = ui_element_count - 1; ielement-- > 0;) {
       le_ui_element *element = le_ui_element_get_at(ui_context, ielement);
       if (!element || !element->flag_handle_events ||
           element->flag_queued_for_delete) {
-        if (ielement == 0) {
-          break;
-        }
         continue;
       }
 
@@ -1052,13 +1167,7 @@ void le_ui_mouse_hover_element_get(le_ui_system_addr ui_system_addr,
         // ONLY GET ONE HOVERED
         return;
       }
-
-      if (ielement == 0)
-        break;
     }
-
-    if (icontext == 0)
-      break;
   }
 
   le_ui_event_state.is_hovered_exists = 0;

@@ -1,11 +1,9 @@
 #include "animation.h"
 
-#include <memory.h>
 #include <raylib.h>
 #include <raymath.h>
 
-#include "container.h"
-#include "ui.h"
+#include "lmemory.h"
 
 le_animation_system_list le_animation_manager = {0};
 
@@ -42,7 +40,7 @@ le_animation_system_addr le_animation_system_create(void) {
 void le_animation_system_remove(le_animation_system_addr system_addr) {
   le_animation_system *animation_system = le_animation_system_get(system_addr);
   if (!animation_system) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_animation_system_remove: animation_system does not exist");
     return;
   }
@@ -62,11 +60,12 @@ void le_animation_system_reset(le_animation_system_addr animation_system_addr) {
   lpool_clear(&animation_system->pool_animation);
 }
 
-void le_animation_system_update_animations(le_animation_system_addr system_addr,
-                                           float dt) {
-  le_animation_system *animation_system = le_animation_system_get(system_addr);
+void le_animation_system_update_animations(
+    le_animation_system_addr animation_system_addr, float dt) {
+  le_animation_system *animation_system =
+      le_animation_system_get(animation_system_addr);
   if (!animation_system) {
-    le_error_critical("le_animation_system_update_animations: animation_system "
+    LE_ERROR_CRITICAL("le_animation_system_update_animations: animation_system "
                       "does not exist");
     return;
   }
@@ -74,48 +73,43 @@ void le_animation_system_update_animations(le_animation_system_addr system_addr,
   size_t animation_count = animation_system->pool_animation.count;
   for (size_t i = 0; i < animation_count; i++) {
     le_animation *animation = le_animation_get_at(animation_system, i);
+    if (!animation || animation->flag_paused) {
+      continue;
+    }
+
+    float animation_dt = dt;
+    if (animation->delay > 0) {
+      if (animation_dt <= animation->delay) {
+        animation->delay -= animation_dt;
+        continue;
+      }
+      animation_dt -= animation->delay;
+      animation->delay = 0;
+    }
+
+    float step = fminf(animation_dt, animation->duration_left);
+    animation->duration_left -= step;
+    if (animation->duration_left <= 0.0f)
+      animation->flag_finished = 1;
+
+    animation->callback_on_update(animation, animation->data_on_update, step);
+
+    animation = le_animation_get((le_animation_addr){
+        .animation_system_addr = animation_system_addr,
+        .animation = lpool_handle_at(&animation_system->pool_animation, i),
+    });
     if (!animation) {
       continue;
     }
-    if (animation->flag_paused)
-      continue;
-    switch (animation->type) {
-    case LE_ANIMATION_UI:
-      le_animation_update_ui_move(animation, dt);
-      break;
-    case LE_ANIMATION_UNDEFINED:
-    default:
-      TraceLog(LOG_ERROR, "le_animation_system_update_animations: animation "
-                          "type is not specified");
-      continue;
-      break;
-    };
+
     if (animation->flag_finished) {
-      le_animation_finish((le_animation_addr){
-          .animation_system_addr = system_addr,
+      animation->callback_on_finish(animation->data_on_finish);
+      le_animation_remove((le_animation_addr){
+          .animation_system_addr = animation_system_addr,
           .animation = lpool_handle_at(&animation_system->pool_animation, i),
       });
     }
   }
-}
-
-void le_animation_update_ui_move(le_animation *animation, float dt) {
-  if (animation->delay > 0) {
-    if (dt <= animation->delay) {
-      animation->delay -= dt;
-      return;
-    }
-    dt -= animation->delay;
-    animation->delay = 0;
-  }
-
-  float step = fminf(dt, animation->duration_left);
-  animation->duration_left -= step;
-  if (animation->duration_left <= 0.0f)
-    animation->flag_finished = 1;
-
-  le_ui_element_move(animation->ui_move.element_addr,
-                     Vector2Scale(animation->ui_move.speed, step));
 }
 
 void le_animation_reserve(le_animation_system_addr animation_system_addr,
@@ -123,7 +117,7 @@ void le_animation_reserve(le_animation_system_addr animation_system_addr,
   le_animation_system *animation_system =
       le_animation_system_get(animation_system_addr);
   if (!animation_system) {
-    le_error_critical("le_animation_reserve: animation_system does not exist");
+    LE_ERROR_CRITICAL("le_animation_reserve: animation_system does not exist");
     return;
   }
 
@@ -131,20 +125,55 @@ void le_animation_reserve(le_animation_system_addr animation_system_addr,
 }
 
 le_animation_addr
-le_animation_create(le_animation_system_addr animation_system_addr) {
+le_animation_create(le_animation_system_addr animation_system_addr,
+                    le_animation_create_data *animation_create_data) {
   le_animation_system *animation_system =
       le_animation_system_get(animation_system_addr);
   if (!animation_system) {
-    le_error_critical("le_animation_create: animation_system does not exist");
+    LE_ERROR_CRITICAL("le_animation_create: animation_system does not exist");
     return (le_animation_addr){0};
   }
 
-  le_animation_addr addr = (le_animation_addr){
+  le_animation_addr new_animation_addr = (le_animation_addr){
       .animation_system_addr = animation_system_addr,
       .animation = lpool_add(&animation_system->pool_animation),
   };
 
-  return addr;
+  le_animation *new_animation = le_animation_get(new_animation_addr);
+
+  *new_animation = (le_animation){
+      .callback_on_finish = animation_create_data->callback_on_finish,
+      .callback_on_update = animation_create_data->callback_on_update,
+      .duration_left = animation_create_data->duration,
+      .delay = animation_create_data->delay,
+  };
+
+  if (animation_create_data->data_on_finish_size > 0) {
+    new_animation->data_on_finish =
+        le_malloc(animation_create_data->data_on_finish_size);
+    memcpy(new_animation->data_on_finish, animation_create_data->data_on_finish,
+           animation_create_data->data_on_finish_size);
+  }
+
+  if (animation_create_data->data_on_update_size > 0) {
+    new_animation->data_on_update =
+        le_malloc(animation_create_data->data_on_update_size);
+    memcpy(new_animation->data_on_update, animation_create_data->data_on_update,
+           animation_create_data->data_on_update_size);
+  }
+
+  return new_animation_addr;
+}
+
+static inline void le_animation_free(le_animation *animation) {
+  if (animation->data_on_finish) {
+    le_free(animation->data_on_finish);
+    animation->data_on_finish = NULL;
+  }
+  if (animation->data_on_update) {
+    le_free(animation->data_on_update);
+    animation->data_on_update = NULL;
+  }
 }
 
 void le_animation_remove_if_exists(le_animation_addr animation_addr) {
@@ -158,6 +187,7 @@ void le_animation_remove_if_exists(le_animation_addr animation_addr) {
     return;
   }
 
+  le_animation_free(animation);
   lpool_remove_if_exists(&animation_system->pool_animation,
                          animation_addr.animation);
 }
@@ -166,103 +196,23 @@ void le_animation_remove(le_animation_addr animation_addr) {
   le_animation_system *animation_system =
       le_animation_system_get(animation_addr.animation_system_addr);
   if (!animation_system) {
-    le_error_critical("le_animation_remove: animation_system does not exist");
+    LE_ERROR_CRITICAL("le_animation_remove: animation_system does not exist");
     return;
   }
   le_animation *animation = le_animation_get(animation_addr);
   if (!animation) {
-    le_error_critical("le_animation_remove: animation does not exist");
+    LE_ERROR_CRITICAL("le_animation_remove: animation does not exist");
     return;
   }
 
+  le_animation_free(animation);
   lpool_remove(&animation_system->pool_animation, animation_addr.animation);
-}
-
-le_animation_addr
-le_animation_create_ui_move(le_animation_system_addr system_addr,
-                            le_animation_ui_move_create_data *animation_data,
-                            le_ui_element_addr element_addr) {
-  if (!le_animation_system_get(system_addr)) {
-    le_error_critical(
-        "le_animation_create_ui_move: animation_system does not exist");
-    return (le_animation_addr){0};
-  }
-
-  if (animation_data->duration == 0.0f) {
-    le_error_critical("animation duration cannot be 0");
-    return (le_animation_addr){0};
-  }
-
-  le_animation_addr addr = le_animation_create(system_addr);
-
-  le_animation *animation = le_animation_get(addr);
-  *animation = (le_animation){
-      .type = LE_ANIMATION_UI,
-      .delay = animation_data->delay,
-      .duration_left = animation_data->duration,
-      .flag_paused = 0,
-      .flag_finished = 0,
-  };
-
-  Vector2 current_position = le_renderable_ui_get_position(
-      le_ui_element_get(element_addr)->renderable_addr);
-
-  animation->ui_move = (le_animation_ui_move){
-      .speed = (Vector2){(animation_data->move.x - current_position.x) /
-                             animation_data->duration,
-                         (animation_data->move.y - current_position.y) /
-                             animation_data->duration},
-      .element_addr = element_addr,
-  };
-
-  return addr;
-}
-
-void le_animation_ui_on_finish(le_ui_element_addr ui_element_addr,
-                               le_animation_addr animation_addr) {
-  le_ui_element *ui_element = le_ui_element_get(ui_element_addr);
-  if (!ui_element) {
-    le_error_critical("le_animation_ui_on_finish: ui_element does not exist");
-    return;
-  }
-
-  size_t animation_count = ui_element->pool_animation_addr.count;
-  for (size_t i = 0; i < animation_count; i++) {
-    le_animation_addr *iaddr_ptr =
-        lpool_get_at(&ui_element->pool_animation_addr, i);
-    if (!iaddr_ptr) {
-      continue;
-    }
-    if (le_animation_is_equal_animation_addr(iaddr_ptr, &animation_addr)) {
-      lpool_remove(&ui_element->pool_animation_addr,
-                   lpool_handle_at(&ui_element->pool_animation_addr, i));
-      break;
-    }
-  }
-}
-
-void le_animation_finish(le_animation_addr animation_addr) {
-  le_animation *animation = le_animation_get(animation_addr);
-  if (!animation) {
-    le_error_critical("le_animation_remove: animation does not exist");
-    return;
-  }
-
-  switch (animation->type) {
-  case LE_ANIMATION_UI:
-    le_animation_ui_on_finish(animation->ui_move.element_addr, animation_addr);
-    break;
-  default:
-    break;
-  }
-
-  le_animation_remove(animation_addr);
 }
 
 void le_animation_pause(le_animation_addr animation_addr) {
   le_animation *animation = le_animation_get(animation_addr);
   if (!animation) {
-    le_error_critical("le_animation_pause: animation does not exist");
+    LE_ERROR_CRITICAL("le_animation_pause: animation does not exist");
     return;
   }
 
@@ -272,7 +222,7 @@ void le_animation_pause(le_animation_addr animation_addr) {
 void le_animation_continue(le_animation_addr animation_addr) {
   le_animation *animation = le_animation_get(animation_addr);
   if (!animation) {
-    le_error_critical("le_animation_continue: animation does not exist");
+    LE_ERROR_CRITICAL("le_animation_continue: animation does not exist");
     return;
   }
 

@@ -6,7 +6,7 @@ le_timer_system_list le_timer_manager;
 
 void le_timer_manager_reset(void) {
   if (le_timer_manager.flag_in_update) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_timer_manager_reset: timer callbacks cant reset timer_manager");
     return;
   }
@@ -48,7 +48,7 @@ le_timer_system_addr le_timer_system_create(void) {
 void le_timer_system_remove(le_timer_system_addr system_addr) {
   le_timer_system *timer_system = le_timer_system_get(system_addr);
   if (!timer_system) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_timer_system_remove: tried to remove unexisting timer_system");
     return;
   }
@@ -61,21 +61,21 @@ le_timer_addr le_timer_create(le_timer_system_addr system_addr,
   le_timer_system *timer_system = (le_timer_system *)lpool_get(
       &le_timer_manager.pool_timer_system, system_addr);
   if (!timer_system) {
-    le_error_critical("le_timer_create: timer_system does not exist");
+    LE_ERROR_CRITICAL("le_timer_create: timer_system does not exist");
     return (le_timer_addr){0};
   }
   if (!timer_create_data) {
-    le_error_critical("le_timer_create: timer_create_data cannot be NULL");
+    LE_ERROR_CRITICAL("le_timer_create: timer_create_data cannot be NULL");
     return (le_timer_addr){0};
   }
   if (!timer_create_data->callback || !timer_create_data->callback_data) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_timer_create: callback and callback_data cant be NULL");
     return (le_timer_addr){0};
   }
 
   if (!(timer_create_data->period >= 0.0f)) {
-    le_error_critical("le_timer_create: period cant be negative");
+    LE_ERROR_CRITICAL("le_timer_create: period cant be negative");
     return (le_timer_addr){0};
   }
 
@@ -87,7 +87,7 @@ le_timer_addr le_timer_create(le_timer_system_addr system_addr,
 
   le_timer *timer = lpool_get(&timer_system->pool_timer, new_timer_handle);
   if (!timer) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_timer_create: problem using lpool_get with newly added timer");
     return (le_timer_addr){0};
   }
@@ -107,7 +107,7 @@ void le_timer_remove(le_timer_addr timer_addr) {
   le_timer_system *timer_system = lpool_get(&le_timer_manager.pool_timer_system,
                                             timer_addr.timer_system_addr);
   if (!timer_system) {
-    le_error_critical("le_timer_remove: timer_system does not exist");
+    LE_ERROR_CRITICAL("le_timer_remove: timer_system does not exist");
     return;
   }
   lpool_remove(&timer_system->pool_timer, timer_addr.timer);
@@ -117,7 +117,7 @@ void le_timer_system_update(le_timer_system_addr timer_system_addr, float dt) {
   le_timer_system *timer_system = (le_timer_system *)lpool_get(
       &le_timer_manager.pool_timer_system, timer_system_addr);
   if (!timer_system) {
-    le_error_critical("le_timer_system_update: timer_system does not exist");
+    LE_ERROR_CRITICAL("le_timer_system_update: timer_system does not exist");
     return;
   }
 

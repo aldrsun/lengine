@@ -2,7 +2,7 @@
 #define LE_UI_H
 
 /*
-
+  le_ui_manager_reset must be run before le_render_manager_reset
   le_ui_element_remove does not actually remove an element
       it pushes elements to be removed into a queue.
       later, le_ui_system_apply_element_remove actually removes
@@ -92,9 +92,7 @@ typedef struct {
   Vector2 (*render_to_physics_transformation)(Vector2 in);
   Vector2 (*physics_to_render_transformation)(Vector2 in);
   le_render_context_addr render_context_addr;
-  uint8_t flag_deleted;
   uint8_t flag_handle_events;
-  uint8_t flag_animations_when_deactive;
 } le_ui_context;
 
 typedef struct {
@@ -102,7 +100,6 @@ typedef struct {
   lpool pool_element_remove_queue;
   le_animation_system_addr animation_system_addr;
   le_render_system_addr render_system_addr;
-  uint8_t flag_deleted;
 } le_ui_system;
 
 typedef struct {
@@ -128,7 +125,8 @@ void le_ui_context_remove(le_ui_context_addr ui_context_addr);
 void le_ui_context_reset(le_ui_context_addr ui_context_addr);
 void le_ui_context_zero_init(le_ui_context *context);
 
-le_ui_element_addr le_ui_element_create(le_ui_context_addr ui_context_addr, int flag_create_renderable);
+le_ui_element_addr le_ui_element_create(le_ui_context_addr ui_context_addr,
+                                        int flag_create_renderable);
 void le_ui_element_disable(le_ui_element_addr ui_element_addr);
 void le_ui_element_enable(le_ui_element_addr ui_element_addr);
 void le_ui_element_set_position(le_ui_element_addr ui_element_addr,
@@ -137,9 +135,27 @@ void le_ui_element_move(le_ui_element_addr ui_element_addr,
                         Vector2 displacement);
 void le_ui_element_set_size(le_ui_element_addr ui_element_addr, Vector2 size);
 
-le_animation_addr
-le_ui_element_animate(le_ui_element_addr ui_element_addr,
-                      le_animation_ui_move_create_data *animation_data);
+// { ANIMATION
+typedef enum {
+  LE_UI_ANIMATION_UNDEFINED = 0,
+  LE_UI_ANIMATION_MOVE,
+} le_ui_animation_type;
+
+typedef struct {
+  Vector2 speed;
+  le_ui_element_addr ui_element_addr;
+} le_ui_animation_move;
+
+void le_ui_context_animations_pause(le_ui_context_addr ui_context_addr);
+void le_ui_context_animations_continue(le_ui_context_addr ui_context_addr);
+
+void le_ui_animation_create_move(Vector2 move, float duration, float delay,
+                                 le_ui_element_addr ui_element_addr);
+void le_ui_animation_move_on_update(le_animation *animation,
+                                    void *animation_move_vptr, float dt);
+
+// } ANIMATION
+
 void le_ui_element_remove(le_ui_element_addr ui_element_addr);
 void le_ui_element_reset(le_ui_element_addr ui_element_addr);
 void le_ui_element_zero_init(le_ui_element *ui_element);
