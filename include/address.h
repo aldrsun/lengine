@@ -35,17 +35,16 @@ typedef size_t le_resource_system_addr;
 // } RESOURCE
 
 // { UI
-typedef size_t le_ui_system_addr;
+typedef lpool_handle le_ui_system_addr;
 
 typedef struct {
-  size_t system_index;
-  size_t context_index;
+  le_ui_system_addr system_addr;
+  lpool_handle context;
 } le_ui_context_addr;
 
 typedef struct {
-  size_t system_index;
-  size_t context_index;
-  size_t element_index;
+  le_ui_context_addr context_addr;
+  lpool_handle element;
 } le_ui_element_addr;
 // } UI
 

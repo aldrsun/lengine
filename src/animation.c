@@ -147,6 +147,21 @@ le_animation_create(le_animation_system_addr animation_system_addr) {
   return addr;
 }
 
+void le_animation_remove_if_exists(le_animation_addr animation_addr) {
+  le_animation_system *animation_system =
+      le_animation_system_get(animation_addr.animation_system_addr);
+  if (!animation_system) {
+    return;
+  }
+  le_animation *animation = le_animation_get(animation_addr);
+  if (!animation) {
+    return;
+  }
+
+  lpool_remove_if_exists(&animation_system->pool_animation,
+                         animation_addr.animation);
+}
+
 void le_animation_remove(le_animation_addr animation_addr) {
   le_animation_system *animation_system =
       le_animation_system_get(animation_addr.animation_system_addr);
@@ -203,18 +218,24 @@ le_animation_create_ui_move(le_animation_system_addr system_addr,
   return addr;
 }
 
-void le_animation_ui_on_finish(le_ui_element_addr element_addr,
+void le_animation_ui_on_finish(le_ui_element_addr ui_element_addr,
                                le_animation_addr animation_addr) {
-  le_ui_element *element = &le_ui_manager.systems[element_addr.system_index]
-                                .contexts[element_addr.context_index]
-                                .elements[element_addr.element_index];
+  le_ui_element *ui_element = le_ui_element_get(ui_element_addr);
+  if (!ui_element) {
+    le_error_critical("le_animation_ui_on_finish: ui_element does not exist");
+    return;
+  }
 
-  for (size_t i = 0; i < element->animation_count; i++) {
-    if (le_animation_is_equal_animation_addr(&element->animations[i],
-                                             &animation_addr)) {
-      element->animations[i] =
-          element->animations[element->animation_count - 1];
-      element->animation_count--;
+  size_t animation_count = ui_element->pool_animation_addr.count;
+  for (size_t i = 0; i < animation_count; i++) {
+    le_animation_addr *iaddr_ptr =
+        lpool_get_at(&ui_element->pool_animation_addr, i);
+    if (!iaddr_ptr) {
+      continue;
+    }
+    if (le_animation_is_equal_animation_addr(iaddr_ptr, &animation_addr)) {
+      lpool_remove(&ui_element->pool_animation_addr,
+                   lpool_handle_at(&ui_element->pool_animation_addr, i));
       break;
     }
   }

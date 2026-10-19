@@ -23,6 +23,7 @@ typedef struct {
 void lpool_init(lpool *pool, size_t element_size);
 void lpool_reserve(lpool *pool, size_t size);
 lpool_handle lpool_add(lpool *pool);
+void lpool_remove_if_exists(lpool *pool, lpool_handle handle);
 void lpool_remove(lpool *pool, lpool_handle handle);
 void lpool_clear(lpool *pool);
 void lpool_free(lpool *pool);
@@ -77,6 +78,10 @@ static inline void *lpool_get_at_ptr(lpool *pool, size_t index) {
 
 static inline int lpool_handle_equal(lpool_handle a, lpool_handle b) {
   return (a.index == b.index) && (a.generation == b.generation);
+}
+
+static inline int lpool_handle_is_null(lpool_handle handle) {
+  return handle.generation == 0;
 }
 // } STATIC INLINES
 #endif

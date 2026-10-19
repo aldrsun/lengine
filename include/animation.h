@@ -63,6 +63,7 @@ void le_animation_reserve(le_animation_system_addr animation_system_addr,
                           size_t count);
 le_animation_addr
 le_animation_create(le_animation_system_addr animation_system_addr);
+void le_animation_remove_if_exists(le_animation_addr animation_addr);
 void le_animation_remove(le_animation_addr animation_addr);
 
 le_animation_addr

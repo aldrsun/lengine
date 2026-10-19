@@ -7,7 +7,7 @@
 #include "lerror.h"
 #include "lmemory.h"
 
-static inline size_t lpool_find_unoccupied(lpool *pool) {
+static inline size_t lpool_pop_unoccupied(lpool *pool) {
   size_t index = pool->unoccupied_list[pool->unoccupied_count - 1];
   pool->unoccupied_count--;
   return index;
@@ -58,7 +58,7 @@ lpool_handle lpool_add(lpool *pool) {
   }
 
   if (pool->unoccupied_count > 0) {
-    size_t added_index = lpool_find_unoccupied(pool);
+    size_t added_index = lpool_pop_unoccupied(pool);
     pool->occupied[added_index] = 1;
     memset((uint8_t *)pool->elements + (added_index * pool->element_size), 0,
            pool->element_size);
@@ -91,11 +91,7 @@ lpool_handle lpool_add(lpool *pool) {
                         .generation = pool->generations[added_index]};
 }
 
-void lpool_remove(lpool *pool, lpool_handle handle) {
-  if (!lpool_get(pool, handle)) {
-    le_error_critical("lpool_remove: lpool_get failed");
-    return;
-  }
+static inline void lpool_remove_without_check(lpool *pool, lpool_handle handle) {
   pool->occupied[handle.index] = 0;
   pool->generations[handle.index]++;
   if (pool->unoccupied_count == pool->unoccupied_capacity) {
@@ -106,6 +102,23 @@ void lpool_remove(lpool *pool, lpool_handle handle) {
   }
   pool->unoccupied_list[pool->unoccupied_count] = handle.index;
   pool->unoccupied_count++;
+}
+
+void lpool_remove_if_exists(lpool *pool, lpool_handle handle) {
+  if (!lpool_get(pool, handle)) {
+    return;
+  }
+
+  lpool_remove_without_check(pool, handle);
+}
+
+void lpool_remove(lpool *pool, lpool_handle handle) {
+  if (!lpool_get(pool, handle)) {
+    le_error_critical("lpool_remove: lpool_get failed");
+    return;
+  }
+
+  lpool_remove_without_check(pool, handle);
 }
 
 void lpool_clear(lpool *pool) {

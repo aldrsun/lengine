@@ -975,10 +975,14 @@ void le_render_context_render_ptr(le_render_context *render_context) {
         le_render_rectangle_textured(&renderable->rectangle_textured);
         break;
       case LE_RENDERABLE_TEXT:
-        le_render_text(&renderable->text);
+        if (renderable->text.text) {
+          le_render_text(&renderable->text);
+        }
         break;
       case LE_RENDERABLE_TEXT_EX:
-        le_render_text_ex(&renderable->text_ex);
+        if (renderable->text_ex.text) {
+          le_render_text_ex(&renderable->text_ex);
+        }
         break;
       case LE_RENDERABLE_BUTTON:
         if (renderable->button.render_type ==

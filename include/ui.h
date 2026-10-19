@@ -1,13 +1,20 @@
 #ifndef LE_UI_H
 #define LE_UI_H
 
+/*
+
+  le_ui_element_remove does not actually remove an element
+      it pushes elements to be removed into a queue.
+      later, le_ui_system_apply_element_remove actually removes
+      them.
+
+ */
+
 #include "address.h"
 #include "animation.h"
 #include "custom_data.h"
+#include "lpool.h"
 #include "renderer.h"
-
-#define LE_UI_ELEMENT_MAX_ANIMATION_COUNT 10
-#define LE_UI_ELEMENT_REMOVE_QUEUE_CAPACITY 128
 
 typedef struct {
   le_data hover_data;
@@ -65,49 +72,41 @@ typedef enum {
 
 typedef struct {
   le_ui_element_type type;
-  size_t animation_count;
+  lpool pool_animation_addr;
   union {
     le_ui_button button;
     le_ui_button_double_state button_double_state;
   };
-  le_animation_addr animations[LE_UI_ELEMENT_MAX_ANIMATION_COUNT];
   le_renderable_addr renderable_addr;
   Vector2 position;
   Vector2 size;
-  int flag_renderable_exists;
-  int flag_is_draggable;
-  int flag_deleted;
-  int flag_handle_events;
+  uint8_t flag_renderable_exists;
+  uint8_t flag_is_draggable;
+  uint8_t flag_queued_for_delete;
+  uint8_t flag_handle_events;
 } le_ui_element;
 
 typedef struct {
-  size_t capacity;
-  size_t count;
+  lpool pool_ui_element;
   Camera2D *camera_2d;
   Vector2 (*render_to_physics_transformation)(Vector2 in);
   Vector2 (*physics_to_render_transformation)(Vector2 in);
-  le_ui_element *elements;
   le_render_context_addr render_context_addr;
-  int flag_deleted;
-  int flag_handle_events;
-  int flag_animations_when_deactive;
+  uint8_t flag_deleted;
+  uint8_t flag_handle_events;
+  uint8_t flag_animations_when_deactive;
 } le_ui_context;
 
 typedef struct {
-  size_t capacity;
-  size_t count;
-  le_ui_context *contexts;
-  size_t element_remove_queue_count;
-  le_ui_element_addr element_remove_queue[LE_UI_ELEMENT_REMOVE_QUEUE_CAPACITY];
+  lpool pool_ui_context;
+  lpool pool_element_remove_queue;
   le_animation_system_addr animation_system_addr;
   le_render_system_addr render_system_addr;
-  int flag_deleted;
+  uint8_t flag_deleted;
 } le_ui_system;
 
 typedef struct {
-  size_t capacity;
-  size_t count;
-  le_ui_system *systems;
+  lpool pool_ui_system;
 } le_ui_system_list;
 
 extern le_ui_system_list le_ui_manager;
@@ -117,53 +116,44 @@ void le_ui_manager_reset(void);
 le_ui_system_addr
 le_ui_system_create(le_render_system_addr render_system_addr,
                     le_animation_system_addr animation_system_addr);
-void le_ui_system_remove(le_ui_system_addr system_addr);
-void le_ui_system_reset(le_ui_system *system);
-void le_ui_system_zero_init(le_ui_system *system);
+void le_ui_system_remove(le_ui_system_addr ui_system_addr);
+void le_ui_system_reset(le_ui_system_addr ui_system_addr);
 
-void le_ui_system_apply_element_remove(le_ui_system_addr system_addr);
+void le_ui_system_apply_element_remove(le_ui_system_addr ui_system_addr);
 
-le_ui_context_addr le_ui_context_create(le_ui_system_addr system_addr);
-le_ui_context *le_ui_context_get(le_ui_context_addr context_addr);
-void le_ui_context_make_active(le_ui_context_addr context_addr);
-void le_ui_context_make_deactive(le_ui_context_addr context_addr);
-void le_ui_context_remove(le_ui_context_addr context_addr);
-void le_ui_context_reset(le_ui_context *context);
+le_ui_context_addr le_ui_context_create(le_ui_system_addr ui_system_addr);
+void le_ui_context_make_active(le_ui_context_addr ui_context_addr);
+void le_ui_context_make_deactive(le_ui_context_addr ui_context_addr);
+void le_ui_context_remove(le_ui_context_addr ui_context_addr);
+void le_ui_context_reset(le_ui_context_addr ui_context_addr);
 void le_ui_context_zero_init(le_ui_context *context);
 
-le_ui_element_addr le_ui_element_create(le_ui_context_addr ui_context_addr);
-void le_ui_element_disable(le_ui_element_addr element_addr);
-void le_ui_element_enable(le_ui_element_addr element_addr);
-le_ui_element *le_ui_element_get(le_ui_element_addr element_addr);
-le_renderable *
-le_ui_element_get_renderable_ptr(le_ui_element_addr element_addr);
-void le_ui_element_set_position(le_ui_element_addr element_addr,
+le_ui_element_addr le_ui_element_create(le_ui_context_addr ui_context_addr, int flag_create_renderable);
+void le_ui_element_disable(le_ui_element_addr ui_element_addr);
+void le_ui_element_enable(le_ui_element_addr ui_element_addr);
+void le_ui_element_set_position(le_ui_element_addr ui_element_addr,
                                 Vector2 position);
-void le_ui_element_move(le_ui_element_addr element_addr, Vector2 displacement);
+void le_ui_element_move(le_ui_element_addr ui_element_addr,
+                        Vector2 displacement);
+void le_ui_element_set_size(le_ui_element_addr ui_element_addr, Vector2 size);
+
 le_animation_addr
-le_ui_element_animate(le_ui_element_addr element_addr,
+le_ui_element_animate(le_ui_element_addr ui_element_addr,
                       le_animation_ui_move_create_data *animation_data);
-void le_ui_element_remove(le_ui_element_addr element_addr);
-void le_ui_element_reset(le_ui_element *ui_element);
+void le_ui_element_remove(le_ui_element_addr ui_element_addr);
+void le_ui_element_reset(le_ui_element_addr ui_element_addr);
 void le_ui_element_zero_init(le_ui_element *ui_element);
 
-int le_ui_is_equal_element_addr(le_ui_element_addr *addr1,
-                                le_ui_element_addr *addr2);
-
 le_ui_element_addr
-le_ui_button_create(le_ui_context_addr context_addr,
+le_ui_button_create(le_ui_context_addr ui_context_addr,
                     le_ui_button_create_data *button_create_data);
-void le_ui_button_set_position(le_ui_element_addr element_addr,
-                               Vector2 position);
-void le_ui_button_move(le_ui_element_addr element_addr, Vector2 displacement);
-void le_ui_button_set_size(le_ui_element_addr element_addr, Vector2 size);
 
 le_ui_element_addr
-le_ui_button_double_state_create(le_ui_context_addr context_addr,
+le_ui_button_double_state_create(le_ui_context_addr ui_context_addr,
                                  le_ui_button_create_data *button1_create_data,
                                  le_ui_button_create_data *button2_create_data);
 void le_ui_button_double_state_change_state(le_ui_element_addr ui_element_addr,
-                                            int state);
+                                            uint8_t state);
 
 // EVENTS
 typedef struct {
@@ -185,6 +175,7 @@ typedef struct {
   le_event_listener_addr le_ui_mouse_release_listener;
   le_event_listener_addr le_ui_mouse_rrelease_listener;
   le_event_listener_addr le_ui_mouse_drag_listener;
+  le_ui_system_addr ui_system_addr;
 } le_ui_listeners_data;
 
 extern le_ui_listeners_data le_ui_listeners;
@@ -203,8 +194,69 @@ void le_ui_mouse_drag(void *, le_data *event);
 void le_ui_mouse_handle_hover(le_ui_system_addr ui_system_addr,
                               Vector2 mouse_move);
 int le_ui_mouse_is_hovering(Vector2 mouse_position,
-                            le_ui_element_addr element_addr);
+                            le_ui_element_addr ui_element_addr);
 void le_ui_mouse_hover_element_get(le_ui_system_addr ui_system_addr,
                                    Vector2 mouse_position);
+
+// { STATIC INLINES
+static inline le_ui_system *le_ui_system_get(le_ui_system_addr ui_system_addr) {
+  return (le_ui_system *)lpool_get(&le_ui_manager.pool_ui_system,
+                                   ui_system_addr);
+}
+
+static inline le_ui_system *le_ui_system_get_at(size_t index) {
+  return (le_ui_system *)lpool_get_at(&le_ui_manager.pool_ui_system, index);
+}
+
+static inline le_ui_context *
+le_ui_context_get(le_ui_context_addr ui_context_addr) {
+  le_ui_system *ui_system = le_ui_system_get(ui_context_addr.system_addr);
+  if (!ui_system) {
+    return NULL;
+  }
+  return (le_ui_context *)lpool_get(&ui_system->pool_ui_context,
+                                    ui_context_addr.context);
+}
+
+static inline le_ui_context *le_ui_context_get_at(le_ui_system *ui_system,
+                                                  size_t index) {
+  return (le_ui_context *)lpool_get_at(&ui_system->pool_ui_context, index);
+}
+
+static inline le_ui_element *
+le_ui_element_get(le_ui_element_addr ui_element_addr) {
+  le_ui_context *ui_context = le_ui_context_get(ui_element_addr.context_addr);
+  if (!ui_context) {
+    return NULL;
+  }
+  return (le_ui_element *)lpool_get(&ui_context->pool_ui_element,
+                                    ui_element_addr.element);
+}
+
+static inline le_ui_element *le_ui_element_get_at(le_ui_context *ui_context,
+                                                  size_t index) {
+  return (le_ui_element *)lpool_get_at(&ui_context->pool_ui_element, index);
+}
+
+static inline le_renderable *
+le_ui_element_get_renderable_ptr(le_ui_element_addr element_addr) {
+  le_ui_element *ui_element = le_ui_element_get(element_addr);
+  if (!ui_element) {
+    le_error_critical(
+        "le_ui_element_get_renderable_ptr: ui_element does not exist");
+    return NULL;
+  }
+  return le_renderable_get(ui_element->renderable_addr);
+}
+
+static inline int le_ui_is_equal_element_addr(le_ui_element_addr *addr1,
+                                              le_ui_element_addr *addr2) {
+  return lpool_handle_equal(addr1->context_addr.system_addr,
+                            addr2->context_addr.system_addr) &&
+         lpool_handle_equal(addr1->context_addr.context,
+                            addr2->context_addr.context) &&
+         lpool_handle_equal(addr1->element, addr2->element);
+}
+// } STATIC INLINES
 
 #endif // LE_UI_H
