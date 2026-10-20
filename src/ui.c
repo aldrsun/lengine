@@ -14,8 +14,6 @@
 
 static inline void le_ui_element_destroy_now_without_check(le_ui_element_addr);
 static inline void
-le_ui_element_destroy_now(le_ui_element_addr ui_element_addr);
-static inline void
 le_ui_element_destroy_now_if_exist(le_ui_element_addr ui_element_addr);
 
 le_ui_system_list le_ui_manager = {0};
@@ -35,6 +33,11 @@ void le_ui_manager_reset(void) {
     le_ui_system_remove(ui_system_addr);
   }
   lpool_free(&le_ui_manager.pool_ui_system);
+
+  le_ui_event_state = (le_ui_event_data){0};
+  if (le_ui_listeners.flag_listeners_registered) {
+    le_ui_listeners_remove();
+  }
 }
 
 le_ui_system_addr
@@ -91,6 +94,12 @@ void le_ui_system_reset(le_ui_system_addr ui_system_addr) {
 
   lpool_clear(&ui_system->pool_ui_context);
   lpool_clear(&ui_system->pool_element_remove_queue);
+
+  if (le_ui_listeners.flag_listeners_registered &&
+      lpool_handle_equal(le_ui_listeners.ui_system_addr, ui_system_addr)) {
+    le_ui_listeners_remove();
+    le_ui_event_state = (le_ui_event_data){0};
+  }
 }
 
 static void le_ui_event_state_forget(le_ui_element_addr *ui_element_addr) {
@@ -144,6 +153,8 @@ le_ui_context_addr le_ui_context_create(le_ui_system_addr ui_system_addr) {
 
   new_ui_context->render_context_addr = le_render_context_create(
       ui_system->render_system_addr, LE_RENDER_CONTEXT_2D);
+
+  new_ui_context->flag_handle_events = 1;
 
   return new_context_addr;
 }
@@ -254,13 +265,16 @@ void le_ui_element_disable(le_ui_element_addr ui_element_addr) {
   }
   ui_element->flag_handle_events = 0;
 
-  le_renderable *renderable = le_ui_element_get_renderable_ptr(ui_element_addr);
-  if (!renderable) {
-    LE_ERROR_CRITICAL(
-        "le_ui_element_enable: ui_element's renderable does not exist");
-    return;
+  if (ui_element->flag_renderable_exists) {
+    le_renderable *renderable =
+        le_ui_element_get_renderable_ptr(ui_element_addr);
+    if (!renderable) {
+      LE_ERROR_CRITICAL(
+          "le_ui_element_disable: ui_element's renderable does not exist");
+      return;
+    }
+    renderable->flag_hidden = 1;
   }
-  renderable->flag_hidden = 1;
 }
 
 void le_ui_element_enable(le_ui_element_addr ui_element_addr) {
@@ -271,13 +285,16 @@ void le_ui_element_enable(le_ui_element_addr ui_element_addr) {
   }
   ui_element->flag_handle_events = 1;
 
-  le_renderable *renderable = le_ui_element_get_renderable_ptr(ui_element_addr);
-  if (!renderable) {
-    LE_ERROR_CRITICAL(
-        "le_ui_element_enable: ui_element's renderable does not exist");
-    return;
+  if (ui_element->flag_renderable_exists) {
+    le_renderable *renderable =
+        le_ui_element_get_renderable_ptr(ui_element_addr);
+    if (!renderable) {
+      LE_ERROR_CRITICAL(
+          "le_ui_element_enable: ui_element's renderable does not exist");
+      return;
+    }
+    renderable->flag_hidden = 0;
   }
-  renderable->flag_hidden = 0;
 }
 
 void le_ui_element_set_position(le_ui_element_addr ui_element_addr,
@@ -301,16 +318,15 @@ void le_ui_element_set_position(le_ui_element_addr ui_element_addr,
                                position);
   }
 
-  if (!ui_element->flag_renderable_exists) {
-    return;
+  if (ui_element->flag_renderable_exists) {
+    Vector2 position_render = position;
+    if (ui_context->camera_2d && ui_context->physics_to_render_transformation) {
+      position_render = ui_context->physics_to_render_transformation(position);
+    }
+
+    le_renderable_ui_set_position(ui_element->renderable_addr, position_render);
   }
 
-  Vector2 position_render = position;
-  if (ui_context->camera_2d && ui_context->physics_to_render_transformation) {
-    position_render = ui_context->physics_to_render_transformation(position);
-  }
-
-  le_renderable_ui_set_position(ui_element->renderable_addr, position_render);
   ui_element->position = position;
 }
 
@@ -335,17 +351,14 @@ void le_ui_element_move(le_ui_element_addr ui_element_addr,
                        displacement);
   }
 
-  if (!ui_element->flag_renderable_exists) {
-    return;
+  if (ui_element->flag_renderable_exists) {
+    Vector2 displacement_render = displacement;
+    if (ui_context->camera_2d && ui_context->physics_to_render_transformation) {
+      displacement_render =
+          ui_context->physics_to_render_transformation(displacement);
+    }
+    le_renderable_ui_move(ui_element->renderable_addr, displacement_render);
   }
-
-  Vector2 displacement_render = displacement;
-  if (ui_context->camera_2d && ui_context->physics_to_render_transformation) {
-    displacement_render =
-        ui_context->physics_to_render_transformation(displacement);
-  }
-
-  le_renderable_ui_move(ui_element->renderable_addr, displacement_render);
 
   ui_element->position = Vector2Add(ui_element->position, displacement);
 }
@@ -374,20 +387,18 @@ void le_ui_element_set_size(le_ui_element_addr ui_element_addr, Vector2 size) {
     le_ui_element_set_size(ui_element->button_double_state.buttons[1], size);
   }
 
-  if (!ui_element->flag_renderable_exists) {
-    return;
+  if (ui_element->flag_renderable_exists) {
+    Vector2 size_render = size;
+    if (ui_context->camera_2d && ui_context->physics_to_render_transformation) {
+      size_render = ui_context->physics_to_render_transformation(size);
+      if (size_render.x < 0.0f)
+        size_render.x = -size_render.x;
+      if (size_render.y < 0.0f)
+        size_render.y = -size_render.y;
+    }
+    le_renderable_ui_set_size(ui_element->renderable_addr, size_render);
   }
 
-  Vector2 size_render = size;
-  if (ui_context->camera_2d && ui_context->physics_to_render_transformation) {
-    size_render = ui_context->physics_to_render_transformation(size);
-    if (size_render.x < 0.0f)
-      size_render.x = -size_render.x;
-    if (size_render.y < 0.0f)
-      size_render.y = -size_render.y;
-  }
-
-  le_renderable_ui_set_size(ui_element->renderable_addr, size_render);
   ui_element->size = size;
 }
 
@@ -509,8 +520,10 @@ void le_ui_animation_create_move(Vector2 target, float duration, float delay,
   };
 
   le_animation_create_data animation_create_data = (le_animation_create_data){
-      .callback_on_update = le_ui_animation_move_on_update,
-      .data_on_update = &animation_move,
+    .callback_on_update = le_ui_animation_move_on_update,
+    .callback_on_finish = le_ui_animation_move_on_finish,
+    .data_on_update = &animation_move,
+    .data_on_finish = &animation_move,
       .data_on_update_size = sizeof(le_ui_animation_move),
       .delay = delay,
       .duration = duration,
@@ -526,6 +539,31 @@ void le_ui_animation_create_move(Vector2 target, float duration, float delay,
   *new_element_animation = new_animation_addr;
 }
 
+void le_ui_animation_move_on_finish(le_animation_addr animation_addr,
+                                    void *animation_move_vptr) {
+  le_ui_animation_move *animation_move =
+      (le_ui_animation_move *)animation_move_vptr;
+
+  le_ui_element *element = le_ui_element_get(animation_move->ui_element_addr);
+  if (!element) {
+    return;
+  }
+
+  size_t element_animation_count = element->pool_animation_addr.count;
+  for (size_t i = 0; i < element_animation_count; i++) {
+    le_animation_addr *element_animation_addr =
+        lpool_get_at(&element->pool_animation_addr, i);
+    if (!element_animation_addr) {
+      continue;
+    }
+    if (le_animation_is_equal_animation_addr(element_animation_addr,
+                                             &animation_addr)) {
+      lpool_remove(&element->pool_animation_addr,
+                   lpool_handle_at(&element->pool_animation_addr, i));
+    }
+  }
+}
+
 void le_ui_animation_move_on_update(le_animation *animation,
                                     void *animation_move_vptr, float dt) {
   le_ui_animation_move *animation_move =
@@ -534,14 +572,6 @@ void le_ui_animation_move_on_update(le_animation *animation,
   le_ui_element *element = le_ui_element_get(animation_move->ui_element_addr);
   if (!element) {
     animation->flag_finished = 1;
-    return;
-  }
-
-  le_ui_context *ui_context =
-      le_ui_context_get(animation_move->ui_element_addr.context_addr);
-  if (!ui_context) {
-    LE_ERROR_CRITICAL(
-        "le_ui_animation_move_on_update: ui_context does not exist");
     return;
   }
 
@@ -558,38 +588,8 @@ le_ui_element_destroy_now_without_check(le_ui_element_addr ui_element_addr) {
 
   le_ui_element_reset(ui_element_addr);
 
-  size_t animation_count = ui_element->pool_animation_addr.count;
-  for (size_t ianim = 0; ianim < animation_count; ianim++) {
-    le_animation_addr *animation_addr = (le_animation_addr *)lpool_get_at(
-        &ui_element->pool_animation_addr, ianim);
-    if (!animation_addr) {
-      continue;
-    }
-    if (!le_animation_get(*animation_addr)) {
-      continue;
-    }
-    le_animation_remove(*animation_addr);
-  }
-
   lpool_free(&ui_element->pool_animation_addr);
   lpool_remove(&ui_context->pool_ui_element, ui_element_addr.element);
-}
-
-static inline void
-le_ui_element_destroy_now(le_ui_element_addr ui_element_addr) {
-  le_ui_context *ui_context = le_ui_context_get(ui_element_addr.context_addr);
-  if (!ui_context) {
-    LE_ERROR_CRITICAL("le_ui_element_destroy_now: ui_context does not exist");
-    return;
-  }
-
-  le_ui_element *ui_element = le_ui_element_get(ui_element_addr);
-  if (!ui_element) {
-    LE_ERROR_CRITICAL("le_ui_element_destroy_now: element does not exist");
-    return;
-  }
-
-  le_ui_element_destroy_now_without_check(ui_element_addr);
 }
 
 static inline void
@@ -642,6 +642,10 @@ void le_ui_element_remove(le_ui_element_addr ui_element_addr) {
     le_ui_element_remove(ui_element->button_double_state.buttons[0]);
     le_ui_element_remove(ui_element->button_double_state.buttons[1]);
   }
+
+  ui_element->flag_handle_events = 0;
+  // le_ui_system_apply_element_remove will be called before rendering,
+  // so we dont need to do anything for rendering.
 }
 
 void le_ui_element_reset(le_ui_element_addr ui_element_addr) {
@@ -697,7 +701,7 @@ le_ui_button_create(le_ui_context_addr context_addr,
   le_ui_element_addr ui_element_addr = le_ui_element_create(context_addr, 1);
 
   le_ui_element *ui_element = le_ui_element_get(ui_element_addr);
-  if (ui_element) {
+  if (!ui_element) {
     LE_ERROR_CRITICAL("le_ui_button_create: ui_element creation failed");
     return (le_ui_element_addr){0};
   }

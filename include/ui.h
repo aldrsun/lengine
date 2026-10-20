@@ -10,6 +10,12 @@
       them.
   physics_to_render and render_to_physics transformations
     must not contain translations (they have to be linear mappings)
+
+  ui_animation is not complete, it is like a placeholder for now. so do not
+    expect precise behaviour.
+
+  mouse_callbacks give mouse positions based on context type, i.e., contexts not using
+    screen space coords will get transformed coords.
  */
 
 #include "address.h"
@@ -153,6 +159,7 @@ void le_ui_context_animations_continue(le_ui_context_addr ui_context_addr);
 
 void le_ui_animation_create_move(Vector2 target, float duration, float delay,
                                  le_ui_element_addr ui_element_addr);
+void le_ui_animation_move_on_finish(le_animation_addr animation_addr, void *animation_vptr);
 void le_ui_animation_move_on_update(le_animation *animation,
                                     void *animation_move_vptr, float dt);
 

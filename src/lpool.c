@@ -120,7 +120,9 @@ void lpool_clear(lpool *pool) {
 
   for (size_t i = 0; i < pool->count; i++) {
     pool->occupied[i] = 0;
-    pool->generations[i]++;
+    if (++pool->generations[i] == 0) {
+      pool->generations[i]++;
+    }
   }
 
   pool->count = 0;
@@ -128,26 +130,24 @@ void lpool_clear(lpool *pool) {
 }
 
 void lpool_free(lpool *pool) {
-  if (pool) {
-    if (!pool->flag_initialized) {
-      LE_ERROR_CRITICAL("lpool_free called on unitialized lpool");
-      return;
-    }
-    if (pool->elements) {
-      le_free(pool->elements);
-    }
-    if (pool->generations) {
-      le_free(pool->generations);
-    }
-    if (pool->occupied) {
-      le_free(pool->occupied);
-    }
-    if (pool->unoccupied_list) {
-      le_free(pool->unoccupied_list);
-    }
-    *pool = (lpool){0};
-  } else {
-    LE_ERROR_CRITICAL("lpool_free called with NULL");
+  if (!pool) {
     return;
   }
+  if (!pool->flag_initialized) {
+    LE_ERROR_CRITICAL("lpool_free called on unitialized lpool");
+    return;
+  }
+  if (pool->elements) {
+    le_free(pool->elements);
+  }
+  if (pool->generations) {
+    le_free(pool->generations);
+  }
+  if (pool->occupied) {
+    le_free(pool->occupied);
+  }
+  if (pool->unoccupied_list) {
+    le_free(pool->unoccupied_list);
+  }
+  *pool = (lpool){0};
 }

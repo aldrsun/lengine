@@ -42,7 +42,7 @@ LE_DECLARE_CRITICAL_ERROR_FUNC_CUSTOM_MESSAGE(le_error_critical);
     snprintf(message_buffer, sizeof(message_buffer),                           \
              "%s\n%s:%d in %s():", message, __FILE__, __LINE__, __func__);     \
     le_error_critical(message_buffer);                                         \
-  } while (0);
+  } while (0)
 
 LE_DECLARE_CRITICAL_ERROR_FUNC_CUSTOM_MESSAGE(le_error_critical_file);
 

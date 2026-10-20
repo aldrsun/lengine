@@ -9,10 +9,14 @@
 #include "address.h"
 #include "lpool.h"
 
+/*
+  le_render_context order is not very controlled for now, will be improved.
+
+  line2d and rect2d batches' integration with lpool will be reconsidered.
+ */
+
 #define LE_VIRTUAL_RESOLUTION_WIDTH 1920
 #define LE_VIRTUAL_RESOLUTION_HEIGHT 1080
-
-#define LE_RENDERABLE_MAX_ANIMATION_COUNT 16
 
 typedef Matrix le_transformation;
 typedef enum {
@@ -165,8 +169,6 @@ typedef struct {
   uint8_t flag_hidden;
   uint8_t flag_use_camera2d;
 } le_render_context;
-
-void le_render_context_init_batches(le_render_context_addr context_addr);
 
 typedef struct {
   lpool pool_render_context;

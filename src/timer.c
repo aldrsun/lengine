@@ -1,5 +1,7 @@
 #include "timer.h"
 
+#include <math.h>
+
 #include "lerror.h"
 
 le_timer_system_list le_timer_manager;
@@ -110,6 +112,12 @@ void le_timer_remove(le_timer_addr timer_addr) {
     LE_ERROR_CRITICAL("le_timer_remove: timer_system does not exist");
     return;
   }
+
+  if (!lpool_get(&timer_system->pool_timer, timer_addr.timer)) {
+    LE_ERROR_CRITICAL("le_timer_remove: timer does not exist");
+    return;
+  }
+
   lpool_remove(&timer_system->pool_timer, timer_addr.timer);
 }
 
@@ -131,10 +139,7 @@ void le_timer_system_update(le_timer_system_addr timer_system_addr, float dt) {
   timer_system->update_counter++;
 
   for (size_t i = 0; i < timer_system->pool_timer.count; i++) {
-    le_timer *timer = le_timer_get_at((le_timer_addr){
-        .timer_system_addr = timer_system_addr,
-        .timer = (lpool_handle){.index = i},
-    });
+    le_timer *timer = le_timer_get_at(timer_system, i);
     if (!timer) {
       continue;
     }
@@ -166,7 +171,7 @@ void le_timer_system_update(le_timer_system_addr timer_system_addr, float dt) {
       // if time_passed > 2*period, at the start, keep just one and drop the
       // rest
       if (timer->time_passed > timer->period) {
-        timer->time_passed = 0.0f;
+        timer->time_passed = fmodf(timer->time_passed, timer->period);
       }
       if (timer->limit && timer->limit <= timer->count) {
         le_timer_remove((le_timer_addr){.timer_system_addr = timer_system_addr,

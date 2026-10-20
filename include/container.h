@@ -10,7 +10,5 @@
       LE_ERROR_CRITICAL(func_name);                                            \
     }                                                                          \
   } while (0)
-#else
-#define LE_BOUNDS_CHECK(condition, type_name, func_name)
 
 #endif // LE_CONTAINER_H

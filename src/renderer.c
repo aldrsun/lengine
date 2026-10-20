@@ -8,7 +8,6 @@
 #include <raymath.h>
 #include <rlgl.h>
 
-#include "container.h"
 #include "lerror.h"
 #include "lmemory.h"
 #include "resource.h"
@@ -328,6 +327,27 @@ void le_rect_renderer_free(le_rect_renderer2d *r) {
   *r = (le_rect_renderer2d){0};
 }
 
+static void le_render_context_init_batches(
+    le_render_context_addr render_context_addr) {
+  le_render_context *render_context =
+      le_render_context_get(render_context_addr);
+  if (!render_context) {
+    LE_ERROR_CRITICAL(
+        "le_render_context_init_batches: render_context does not exist");
+    return;
+  }
+  switch (render_context->type) {
+  case LE_RENDER_CONTEXT_ALL_LINE2D:
+    render_context->line_renderer = le_line_renderer_init(0);
+    break;
+  case LE_RENDER_CONTEXT_ALL_RECTANGLE_V:
+    render_context->rect_renderer = le_rect_renderer_init(0);
+    break;
+  default:
+    break;
+  }
+}
+
 // CONTAINER FUNCTIONS
 // {
 le_render_system_list le_render_manager = (le_render_system_list){
@@ -476,36 +496,17 @@ le_render_context_create(le_render_system_addr render_system_addr,
     LE_ERROR_CRITICAL("le_render_context_create: render_system does not exist");
     return (le_render_context_addr){0};
   }
-  le_render_context_addr addr = {.system_addr = render_system_addr};
+  le_render_context_addr new_context_addr = {.system_addr = render_system_addr};
   lpool_handle new_context_handle =
       lpool_add(&render_system->pool_render_context);
-  addr.context = new_context_handle;
+  new_context_addr.context = new_context_handle;
 
-  le_render_context *new_context = le_render_context_get(addr);
+  le_render_context *new_context = le_render_context_get(new_context_addr);
   lpool_init(&new_context->pool_renderable, sizeof(le_renderable));
   new_context->type = type;
-  return addr;
-}
 
-void le_render_context_init_batches(
-    le_render_context_addr render_context_addr) {
-  le_render_context *render_context =
-      le_render_context_get(render_context_addr);
-  if (!render_context) {
-    LE_ERROR_CRITICAL(
-        "le_render_context_init_batches: render_context does not exist");
-    return;
-  }
-  switch (render_context->type) {
-  case LE_RENDER_CONTEXT_ALL_LINE2D:
-    render_context->line_renderer = le_line_renderer_init(0);
-    break;
-  case LE_RENDER_CONTEXT_ALL_RECTANGLE_V:
-    render_context->rect_renderer = le_rect_renderer_init(0);
-    break;
-  default:
-    break;
-  }
+  le_render_context_init_batches(new_context_addr);
+  return new_context_addr;
 }
 
 void le_render_context_make_active(le_render_context_addr render_context_addr) {
@@ -709,10 +710,8 @@ Vector2 le_renderable_ui_get_position(le_renderable_addr renderable_addr) {
     return renderable->button.position;
     break;
   default:
-#ifdef LE_DEBUG
     LE_ERROR_CRITICAL("Unhandled type for renderable_set_position");
     return (Vector2){0};
-#endif
     break;
   }
   return (Vector2){0, 0};
@@ -739,10 +738,8 @@ void le_renderable_ui_set_position(le_renderable_addr renderable_addr,
     le_renderable_button_set_position(&renderable->button, position);
     break;
   default:
-#ifdef LE_DEBUG
     LE_ERROR_CRITICAL("Unhandled type for renderable_set_position");
     return;
-#endif
     break;
   }
 }
@@ -767,10 +764,8 @@ void le_renderable_ui_move(le_renderable_addr renderable_addr,
     le_renderable_button_move(&renderable->button, displacement);
     break;
   default:
-#ifdef LE_DEBUG
     LE_ERROR_CRITICAL("Unhandled type for renderable_move");
     return;
-#endif
     break;
   }
 }
@@ -796,10 +791,8 @@ void le_renderable_ui_set_size(le_renderable_addr renderable_addr,
     le_renderable_button_set_size(&renderable->button, size);
     break;
   default:
-#ifdef LE_DEBUG
     LE_ERROR_CRITICAL("Unhandled type for renderable_set_size");
     return;
-#endif
     break;
   }
 }
@@ -815,10 +808,9 @@ void le_renderable_rectangle_v_move(le_renderable_rectangle_v *rectangle_v,
   rectangle_v->position.y += displacement.y;
 }
 
-void le_renderable_rectangle_v_set_size(__attribute__((unused))
-                                        le_renderable_rectangle_v *rectangle_v,
-                                        __attribute__((unused)) Vector2 size) {
-  LE_ERROR_CRITICAL("le_renderable_rectangle_v_set_size did not implement yet");
+void le_renderable_rectangle_v_set_size(le_renderable_rectangle_v *rectangle_v,
+                                        Vector2 size) {
+  rectangle_v->size = size;
 }
 
 void le_renderable_text_set_position(le_renderable_text *text,
@@ -903,6 +895,12 @@ void le_renderable_button_change_state(
   le_renderable_button *button = (le_renderable_button *)&renderable->button;
   if (button->state == button_state)
     return;
+
+  if (!button->render_data) {
+    LE_ERROR_CRITICAL("le_renderable_button_set_size: button->render_data is NULL");
+    return;
+  }
+
   button->state = button_state;
   if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR) {
     le_renderable_button_render_type_color *color_data =

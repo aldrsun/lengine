@@ -36,7 +36,6 @@ void le_run(void) {
   while (1) {
     float dt = GetFrameTime();
     le_scene *scene = le_scene_get_active();
-    le_ui_system_apply_element_remove(scene->ui_system_addr);
     le_mouse_events_dispatch();
     le_keyboard_events_dispatch();
     le_animation_system_update_animations(scene->animation_system_addr, dt);
@@ -63,6 +62,8 @@ void le_run(void) {
       le_render_manager_apply_window_size(
           (Vector2){GetScreenWidth(), GetScreenHeight()});
     }
+
+    le_ui_system_apply_element_remove(scene->ui_system_addr);
 
     BeginDrawing();
     ClearBackground(le_background_color);

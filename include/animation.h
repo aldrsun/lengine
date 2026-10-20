@@ -15,7 +15,7 @@ typedef struct le_animation {
   void *data_on_update;
   void *data_on_finish;
   void (*callback_on_update)(le_animation *animation, void *data, float dt);
-  void (*callback_on_finish)(void *data);
+  void (*callback_on_finish)(le_animation_addr animation_addr, void *data);
   float delay;
   float duration_left;
   uint8_t flag_paused;
@@ -28,7 +28,7 @@ typedef struct {
   size_t data_on_update_size;
   size_t data_on_finish_size;
   void (*callback_on_update)(le_animation *animation, void *data, float dt);
-  void (*callback_on_finish)(void *data);
+  void (*callback_on_finish)(le_animation_addr animation_addr, void *data);
   float delay;
   float duration;
 } le_animation_create_data;
