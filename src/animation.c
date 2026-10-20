@@ -1,11 +1,24 @@
 #include "animation.h"
 
+#include <stdalign.h>
+
 #include <raylib.h>
 #include <raymath.h>
 
 #include "lmemory.h"
 
 le_animation_system_list le_animation_manager = {0};
+
+static inline void le_animation_free(le_animation *animation) {
+  if (animation->data_on_finish) {
+    le_free(animation->data_on_finish);
+    animation->data_on_finish = NULL;
+  }
+  if (animation->data_on_update) {
+    le_free(animation->data_on_update);
+    animation->data_on_update = NULL;
+  }
+}
 
 void le_animation_manager_reset(void) {
   if (!le_animation_manager.pool_animation_system.flag_initialized)
@@ -45,6 +58,16 @@ void le_animation_system_remove(le_animation_system_addr system_addr) {
     return;
   }
 
+  size_t animation_count = animation_system->pool_animation.count;
+  for (size_t i = 0; i < animation_count; i++) {
+    le_animation *animation = le_animation_get_at(animation_system, i);
+    if (!animation) {
+      continue;
+    }
+
+    le_animation_free(animation);
+  }
+
   lpool_free(&animation_system->pool_animation);
   lpool_remove(&le_animation_manager.pool_animation_system, system_addr);
 }
@@ -53,7 +76,8 @@ void le_animation_system_reset(le_animation_system_addr animation_system_addr) {
   le_animation_system *animation_system =
       le_animation_system_get(animation_system_addr);
   if (!animation_system) {
-    le_error_not_found("animation system");
+    LE_ERROR_CRITICAL(
+        "le_animation_system_reset: animation_system does not exist");
     return;
   }
 
@@ -98,13 +122,16 @@ void le_animation_system_update_animations(
         .animation_system_addr = animation_system_addr,
         .animation = lpool_handle_at(&animation_system->pool_animation, i),
     });
-    if (!animation) {
+    animation_system = le_animation_system_get(animation_system_addr);
+    if (!animation || !animation_system) {
       continue;
     }
 
     if (animation->flag_finished) {
-      animation->callback_on_finish(animation->data_on_finish);
-      le_animation_remove((le_animation_addr){
+      if (animation->callback_on_finish) {
+        animation->callback_on_finish(animation->data_on_finish);
+      }
+      le_animation_remove_if_exists((le_animation_addr){
           .animation_system_addr = animation_system_addr,
           .animation = lpool_handle_at(&animation_system->pool_animation, i),
       });
@@ -127,6 +154,12 @@ void le_animation_reserve(le_animation_system_addr animation_system_addr,
 le_animation_addr
 le_animation_create(le_animation_system_addr animation_system_addr,
                     le_animation_create_data *animation_create_data) {
+  if (!animation_create_data) {
+    LE_ERROR_CRITICAL(
+        "le_animation_create: animation_create_data cant be null");
+    return (le_animation_addr){0};
+  }
+
   le_animation_system *animation_system =
       le_animation_system_get(animation_system_addr);
   if (!animation_system) {
@@ -148,32 +181,27 @@ le_animation_create(le_animation_system_addr animation_system_addr,
       .delay = animation_create_data->delay,
   };
 
-  if (animation_create_data->data_on_finish_size > 0) {
-    new_animation->data_on_finish =
-        le_malloc(animation_create_data->data_on_finish_size);
-    memcpy(new_animation->data_on_finish, animation_create_data->data_on_finish,
-           animation_create_data->data_on_finish_size);
-  }
+  size_t finish_size = animation_create_data->data_on_finish_size;
+  size_t update_size = animation_create_data->data_on_update_size;
+  size_t data_on_update_offset = LE_ALIGN_UP(
+      animation_create_data->data_on_finish_size, alignof(max_align_t));
+  size_t data_total_size =
+      ((0 < finish_size) ? data_on_update_offset : 0) + update_size;
 
-  if (animation_create_data->data_on_update_size > 0) {
-    new_animation->data_on_update =
-        le_malloc(animation_create_data->data_on_update_size);
-    memcpy(new_animation->data_on_update, animation_create_data->data_on_update,
-           animation_create_data->data_on_update_size);
+  if (data_total_size > 0) {
+    new_animation->data = le_malloc(data_total_size);
+
+    if (finish_size > 0) {
+      new_animation->data_on_finish = new_animation->data;
+    }
+
+    if (update_size > 0) {
+      new_animation->data_on_update =
+          (uint8_t *)new_animation->data + data_on_update_offset;
+    }
   }
 
   return new_animation_addr;
-}
-
-static inline void le_animation_free(le_animation *animation) {
-  if (animation->data_on_finish) {
-    le_free(animation->data_on_finish);
-    animation->data_on_finish = NULL;
-  }
-  if (animation->data_on_update) {
-    le_free(animation->data_on_update);
-    animation->data_on_update = NULL;
-  }
 }
 
 void le_animation_remove_if_exists(le_animation_addr animation_addr) {

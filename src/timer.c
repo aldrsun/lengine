@@ -121,6 +121,12 @@ void le_timer_system_update(le_timer_system_addr timer_system_addr, float dt) {
     return;
   }
 
+  if (le_timer_manager.flag_in_update) {
+    LE_ERROR_CRITICAL("le_timer_system_update: we said timer callbacks should "
+                      "NOT call le_timer_system_update");
+    return;
+  }
+
   le_timer_manager.flag_in_update = 1;
   timer_system->update_counter++;
 

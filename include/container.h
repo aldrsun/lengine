@@ -7,7 +7,7 @@
   do {                                                                         \
     if (condition) {                                                           \
       le_error_out_of_bounds(type_name);                                       \
-      le_error_critical(func_name);                                            \
+      LE_ERROR_CRITICAL(func_name);                                            \
     }                                                                          \
   } while (0)
 #else

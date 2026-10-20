@@ -30,6 +30,11 @@ void lpool_free(lpool *pool);
 
 // { STATIC INLINES
 static inline lpool_handle lpool_handle_at(lpool *pool, size_t index) {
+  if (pool->count <= index) {
+    LE_ERROR_CRITICAL("lpool_handle_at: count <= index");
+    return (lpool_handle){0};
+  }
+
   return (lpool_handle){
       .index = index,
       .generation = pool->generations[index],
@@ -47,7 +52,7 @@ static inline void *lpool_get(lpool *pool, lpool_handle handle) {
 
 static inline void *lpool_get_at(lpool *pool, size_t index) {
   if (!pool->flag_initialized || pool->count <= index) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "lpool_get_at: pool uninitialized or handle.index >= pool->count ");
     return NULL;
   }
@@ -59,7 +64,7 @@ static inline void *lpool_get_at(lpool *pool, size_t index) {
 
 static inline void *lpool_get_at_ptr(lpool *pool, size_t index) {
   if (!pool->flag_initialized || pool->count <= index) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "lpool_get_at_ptr: pool uninitialized or index >= pool->count ");
     return NULL;
   }

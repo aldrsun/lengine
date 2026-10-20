@@ -82,7 +82,7 @@ static inline le_timer *le_timer_get(le_timer_addr timer_addr) {
   le_timer_system *timer_system = (le_timer_system *)lpool_get(
       &le_timer_manager.pool_timer_system, timer_addr.timer_system_addr);
   if (!timer_system) {
-    le_error_critical("le_timer_get: timer_system does not exist");
+    LE_ERROR_CRITICAL("le_timer_get: timer_system does not exist");
     return NULL;
   }
   return (le_timer *)lpool_get(&timer_system->pool_timer, timer_addr.timer);
@@ -92,7 +92,7 @@ static inline le_timer *le_timer_get_at(le_timer_addr timer_addr) {
   le_timer_system *timer_system = (le_timer_system *)lpool_get(
       &le_timer_manager.pool_timer_system, timer_addr.timer_system_addr);
   if (!timer_system) {
-    le_error_critical("le_timer_get_at: timer_system does not exist");
+    LE_ERROR_CRITICAL("le_timer_get_at: timer_system does not exist");
     return NULL;
   }
   return (le_timer *)lpool_get_at(&timer_system->pool_timer,

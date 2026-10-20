@@ -67,19 +67,7 @@ lpool_handle lpool_add(lpool *pool) {
   }
 
   if (pool->count == pool->capacity) {
-    size_t old_capacity = pool->capacity;
-    size_t new_capacity = old_capacity * 2;
-    pool->capacity = new_capacity;
-    pool->elements =
-        le_realloc(pool->elements, pool->element_size * new_capacity);
-    pool->occupied = le_realloc(pool->occupied, sizeof(uint8_t) * new_capacity);
-    memset(&pool->occupied[old_capacity], 0,
-           sizeof(uint8_t) * (new_capacity - old_capacity));
-    pool->generations =
-        le_realloc(pool->generations, sizeof(uint32_t) * new_capacity);
-    for (size_t i = old_capacity; i < new_capacity; i++) {
-      pool->generations[i] = 1;
-    }
+    lpool_reserve(pool, pool->capacity * 2);
   }
 
   size_t added_index = pool->count;
@@ -94,7 +82,9 @@ lpool_handle lpool_add(lpool *pool) {
 static inline void lpool_remove_without_check(lpool *pool,
                                               lpool_handle handle) {
   pool->occupied[handle.index] = 0;
-  pool->generations[handle.index]++;
+  if (++pool->generations[handle.index] == 0) {
+    pool->generations[handle.index]++;
+  }
   if (pool->unoccupied_count == pool->unoccupied_capacity) {
     size_t new_unoccupied_capacity = pool->unoccupied_capacity * 2;
     pool->unoccupied_capacity = new_unoccupied_capacity;

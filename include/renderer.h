@@ -120,7 +120,6 @@ typedef struct {
     le_renderable_button button;
   };
   le_renderable_type type;
-  uint8_t flag_deleted; // only for batches
   uint8_t flag_hidden;
 } le_renderable;
 
@@ -193,9 +192,6 @@ void le_render_manager_set_window_size(Vector2 window_size);
 void le_render_manager_set_active_context(le_render_context_addr context_addr);
 
 le_render_system_addr le_render_system_create(void);
-static inline le_render_system *le_render_system_get(le_render_system_addr);
-static inline le_render_system *
-le_render_system_get_at(size_t render_system_addr);
 void le_render_system_remove(le_render_system_addr render_system_addr);
 void le_render_system_clear(le_render_system_addr render_system_addr);
 void le_render_system_reset(le_render_system_addr render_system_addr);
@@ -203,8 +199,6 @@ void le_render_system_zero_init(le_render_system *render_system);
 le_render_context_addr
 le_render_context_create(le_render_system_addr system_addr,
                          le_render_context_type type);
-static inline le_render_context *
-le_render_context_get(le_render_context_addr context_addr);
 void le_render_context_make_active(le_render_context_addr context_addr);
 void le_render_context_make_deactive(le_render_context_addr context_addr);
 void le_render_context_remove(le_render_context_addr render_context_addr);

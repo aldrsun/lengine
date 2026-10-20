@@ -2,12 +2,14 @@
 #define LE_UI_H
 
 /*
+  le_ui_manager_reset also resets generations
   le_ui_manager_reset must be run before le_render_manager_reset
   le_ui_element_remove does not actually remove an element
       it pushes elements to be removed into a queue.
       later, le_ui_system_apply_element_remove actually removes
       them.
-
+  physics_to_render and render_to_physics transformations
+    must not contain translations (they have to be linear mappings)
  */
 
 #include "address.h"
@@ -149,7 +151,7 @@ typedef struct {
 void le_ui_context_animations_pause(le_ui_context_addr ui_context_addr);
 void le_ui_context_animations_continue(le_ui_context_addr ui_context_addr);
 
-void le_ui_animation_create_move(Vector2 move, float duration, float delay,
+void le_ui_animation_create_move(Vector2 target, float duration, float delay,
                                  le_ui_element_addr ui_element_addr);
 void le_ui_animation_move_on_update(le_animation *animation,
                                     void *animation_move_vptr, float dt);
@@ -258,7 +260,7 @@ static inline le_renderable *
 le_ui_element_get_renderable_ptr(le_ui_element_addr element_addr) {
   le_ui_element *ui_element = le_ui_element_get(element_addr);
   if (!ui_element) {
-    le_error_critical(
+    LE_ERROR_CRITICAL(
         "le_ui_element_get_renderable_ptr: ui_element does not exist");
     return NULL;
   }
