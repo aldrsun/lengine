@@ -170,7 +170,9 @@ void le_timer_system_update(le_timer_system_addr timer_system_addr, float dt) {
       timer->time_passed -= timer->period;
       // if time_passed > 2*period, at the start, keep just one and drop the
       // rest
-      if (timer->time_passed > timer->period) {
+      if (timer->period == 0.0f) {
+        timer->time_passed = 0.0f;
+      } else if (timer->time_passed > timer->period) {
         timer->time_passed = fmodf(timer->time_passed, timer->period);
       }
       if (timer->limit && timer->limit <= timer->count) {

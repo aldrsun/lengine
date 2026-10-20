@@ -10,16 +10,22 @@
       them.
   physics_to_render and render_to_physics transformations
     must not contain translations (they have to be linear mappings)
+    and if they exists, camera_2d must defined too.
 
   ui_animation is not complete, it is like a placeholder for now. so do not
     expect precise behaviour.
+  same for button_double_state. its position and size is not written considering
+  use cases, at least for now. may change depending on the needs.
 
-  mouse_callbacks give mouse positions based on context type, i.e., contexts not using
-    screen space coords will get transformed coords.
+  ui_element callbacks must change its own data using the *ptr they are given,
+  not reaching the element using le_ui_element_get etc., because data they are
+  given will overwrite button data on callbacks return.
+
+  mouse_callbacks give mouse positions based on context type, i.e., contexts not
+    using screen space coords will get transformed coords.
  */
 
 #include "address.h"
-#include "animation.h"
 #include "custom_data.h"
 #include "lpool.h"
 #include "renderer.h"
@@ -159,8 +165,9 @@ void le_ui_context_animations_continue(le_ui_context_addr ui_context_addr);
 
 void le_ui_animation_create_move(Vector2 target, float duration, float delay,
                                  le_ui_element_addr ui_element_addr);
-void le_ui_animation_move_on_finish(le_animation_addr animation_addr, void *animation_vptr);
-void le_ui_animation_move_on_update(le_animation *animation,
+void le_ui_animation_move_on_finish(le_animation_addr animation_addr,
+                                    void *animation_vptr);
+void le_ui_animation_move_on_update(le_animation_addr animation_addr,
                                     void *animation_move_vptr, float dt);
 
 // } ANIMATION

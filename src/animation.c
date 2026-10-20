@@ -80,7 +80,7 @@ void le_animation_system_reset(le_animation_system_addr animation_system_addr) {
   }
 
   size_t animation_count = animation_system->pool_animation.count;
-  for (size_t i = 0; i < animation_count; i ++) {
+  for (size_t i = 0; i < animation_count; i++) {
     le_animation *animation = le_animation_get_at(animation_system, i);
     if (!animation) {
       continue;
@@ -128,7 +128,8 @@ void le_animation_system_update_animations(
     };
 
     if (animation->callback_on_update) {
-      animation->callback_on_update(animation, animation->data_on_update, step);
+      animation->callback_on_update(animation_addr_before_callback,
+                                    animation->data_on_update, step);
     }
 
     animation = le_animation_get(animation_addr_before_callback);
@@ -146,6 +147,10 @@ void le_animation_system_update_animations(
                                       animation->data_on_finish);
       }
       le_animation_remove_if_exists(animation_addr_before_callback);
+      animation_system = le_animation_system_get(animation_system_addr);
+      if (!animation_system) { // callback_on_finish may remove this.
+        break;
+      }
     }
   }
 }
@@ -178,6 +183,37 @@ le_animation_create(le_animation_system_addr animation_system_addr,
     return (le_animation_addr){0};
   }
 
+  size_t finish_size = animation_create_data->data_on_finish_size;
+  size_t update_size = animation_create_data->data_on_update_size;
+  size_t data_on_update_offset = LE_ALIGN_UP(
+      animation_create_data->data_on_finish_size, alignof(max_align_t));
+  size_t data_total_size =
+      ((0 < finish_size) ? data_on_update_offset : 0) + update_size;
+
+  if (!animation_create_data->data_on_finish && finish_size > 0) {
+    LE_ERROR_CRITICAL("le_animation_create: data_on_finish_size > 0 but "
+                      "data_on_finish is NULL");
+    return (le_animation_addr){0};
+  }
+
+  if (animation_create_data->data_on_finish && !finish_size) {
+    LE_ERROR_CRITICAL("le_animation_create: data_on_finish exists but "
+                      "data_on_finish_size is 0");
+    return (le_animation_addr){0};
+  }
+
+  if (!animation_create_data->data_on_update && update_size > 0) {
+    LE_ERROR_CRITICAL("le_animation_create: data_on_update_size > 0 but "
+                      "data_on_update is NULL");
+    return (le_animation_addr){0};
+  }
+
+  if (animation_create_data->data_on_update && !update_size) {
+    LE_ERROR_CRITICAL("le_animation_create: data_on_update exists but "
+                      "data_on_update_size is 0");
+    return (le_animation_addr){0};
+  }
+
   le_animation_addr new_animation_addr = (le_animation_addr){
       .animation_system_addr = animation_system_addr,
       .animation = lpool_add(&animation_system->pool_animation),
@@ -191,35 +227,6 @@ le_animation_create(le_animation_system_addr animation_system_addr,
       .duration_left = animation_create_data->duration,
       .delay = animation_create_data->delay,
   };
-
-  size_t finish_size = animation_create_data->data_on_finish_size;
-  size_t update_size = animation_create_data->data_on_update_size;
-  size_t data_on_update_offset = LE_ALIGN_UP(
-      animation_create_data->data_on_finish_size, alignof(max_align_t));
-  size_t data_total_size =
-      ((0 < finish_size) ? data_on_update_offset : 0) + update_size;
-
-  if (!animation_create_data->data_on_finish && finish_size > 0) {
-    LE_ERROR_CRITICAL("le_animation_create: data_on_finish_size > 0 but data_on_finish is NULL");
-    return (le_animation_addr){0};
-  }
-
-  if (animation_create_data->data_on_finish && !finish_size) {
-    LE_ERROR_CRITICAL("le_animation_create: data_on_finish exists but "
-                      "data_on_finish_size is 0");
-    return (le_animation_addr){0};
-  }
-
-  if (!animation_create_data->data_on_update && update_size > 0) {
-    LE_ERROR_CRITICAL("le_animation_create: data_on_update_size > 0 but data_on_update is NULL");
-    return (le_animation_addr){0};
-  }
-
-  if (animation_create_data->data_on_update && !update_size) {
-    LE_ERROR_CRITICAL("le_animation_create: data_on_update exists but "
-                      "data_on_update_size is 0");
-    return (le_animation_addr){0};
-  }
 
   if (data_total_size > 0) {
     new_animation->data = le_malloc(data_total_size);
@@ -307,6 +314,21 @@ void le_animation_finish(le_animation_addr animation_addr) {
 
   if (animation->callback_on_finish) {
     animation->callback_on_finish(animation_addr, animation->data_on_finish);
+  }
+
+  // callback may remove its own animation
+  le_animation_remove_if_exists(animation_addr);
+}
+
+void le_animation_finish_without_callback(le_animation_addr animation_addr) {
+  le_animation *animation = le_animation_get(animation_addr);
+  if (!animation) {
+    LE_ERROR_CRITICAL("le_animation_continue: animation does not exist");
+    return;
+  }
+
+  if (animation->flag_finished) {
+    return;
   }
 
   le_animation_remove(animation_addr);

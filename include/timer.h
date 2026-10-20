@@ -87,9 +87,9 @@ static inline le_timer *le_timer_get(le_timer_addr timer_addr) {
   return (le_timer *)lpool_get(&timer_system->pool_timer, timer_addr.timer);
 }
 
-static inline le_timer *le_timer_get_at(le_timer_system *timer_system, size_t index) {
-  return (le_timer *)lpool_get_at(&timer_system->pool_timer,
-                                  index);
+static inline le_timer *le_timer_get_at(le_timer_system *timer_system,
+                                        size_t index) {
+  return (le_timer *)lpool_get_at(&timer_system->pool_timer, index);
 }
 // } STATIC INLINES
 

@@ -14,6 +14,9 @@ static inline size_t lpool_pop_unoccupied(lpool *pool) {
 }
 
 void lpool_init(lpool *pool, size_t element_size) {
+  // TODO :
+  // elements occupied and generations have same size. they can be reduced to
+  // single allocation.
   *pool = (lpool){0};
   pool->element_size = element_size;
   pool->elements = le_malloc(element_size * 1);
@@ -115,6 +118,10 @@ void lpool_remove(lpool *pool, lpool_handle handle) {
 void lpool_clear(lpool *pool) {
   if (!pool) {
     LE_ERROR_CRITICAL("lpool_clear: pool does not exist");
+    return;
+  }
+
+  if (!pool->flag_initialized) {
     return;
   }
 

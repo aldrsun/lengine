@@ -65,6 +65,12 @@ void le_ui_system_remove(le_ui_system_addr ui_system_addr) {
   }
   le_ui_system_reset(ui_system_addr);
 
+  if (le_ui_listeners.flag_listeners_registered &&
+      lpool_handle_equal(le_ui_listeners.ui_system_addr, ui_system_addr)) {
+    le_ui_listeners_remove();
+    le_ui_event_state = (le_ui_event_data){0};
+  }
+
   lpool_free(&ui_system->pool_ui_context);
   lpool_free(&ui_system->pool_element_remove_queue);
   lpool_remove(&le_ui_manager.pool_ui_system, ui_system_addr);
@@ -97,7 +103,6 @@ void le_ui_system_reset(le_ui_system_addr ui_system_addr) {
 
   if (le_ui_listeners.flag_listeners_registered &&
       lpool_handle_equal(le_ui_listeners.ui_system_addr, ui_system_addr)) {
-    le_ui_listeners_remove();
     le_ui_event_state = (le_ui_event_data){0};
   }
 }
@@ -520,11 +525,12 @@ void le_ui_animation_create_move(Vector2 target, float duration, float delay,
   };
 
   le_animation_create_data animation_create_data = (le_animation_create_data){
-    .callback_on_update = le_ui_animation_move_on_update,
-    .callback_on_finish = le_ui_animation_move_on_finish,
-    .data_on_update = &animation_move,
-    .data_on_finish = &animation_move,
+      .callback_on_update = le_ui_animation_move_on_update,
+      .callback_on_finish = le_ui_animation_move_on_finish,
+      .data_on_update = &animation_move,
+      .data_on_finish = &animation_move,
       .data_on_update_size = sizeof(le_ui_animation_move),
+      .data_on_finish_size = sizeof(le_ui_animation_move),
       .delay = delay,
       .duration = duration,
   };
@@ -564,14 +570,16 @@ void le_ui_animation_move_on_finish(le_animation_addr animation_addr,
   }
 }
 
-void le_ui_animation_move_on_update(le_animation *animation,
+void le_ui_animation_move_on_update(le_animation_addr animation_addr,
                                     void *animation_move_vptr, float dt) {
   le_ui_animation_move *animation_move =
       (le_ui_animation_move *)animation_move_vptr;
 
   le_ui_element *element = le_ui_element_get(animation_move->ui_element_addr);
   if (!element) {
-    animation->flag_finished = 1;
+    if (le_animation_get(animation_addr)) {
+      le_animation_finish_without_callback(animation_addr);
+    }
     return;
   }
 
@@ -691,10 +699,21 @@ void le_ui_element_reset(le_ui_element_addr ui_element_addr) {
 le_ui_element_addr
 le_ui_button_create(le_ui_context_addr context_addr,
                     le_ui_button_create_data *button_create_data) {
+  if (!button_create_data) {
+    LE_ERROR_CRITICAL("le_ui_button_create: button_create_data cant be NULL");
+    return (le_ui_element_addr){0};
+  }
   if (!(button_create_data->size.x > 0.0f) ||
       !(button_create_data->size.y > 0.0f)) {
     LE_ERROR_CRITICAL(
         "le_ui_button_create: button's size.x and size.y must be positive");
+    return (le_ui_element_addr){0};
+  }
+  if (button_create_data->render_type !=
+          LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR &&
+      button_create_data->render_type !=
+          LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE) {
+    LE_ERROR_CRITICAL("le_ui_button_create: unknown render_type");
     return (le_ui_element_addr){0};
   }
 
@@ -797,10 +816,8 @@ le_ui_button_create(le_ui_context_addr context_addr,
         .state = LE_RENDERABLE_BUTTON_STATE_DEFAULT,
         .render_type = LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE,
         .render_data = (void *)texture_data};
-  } else {
-    LE_ERROR_CRITICAL("le_ui_button_create: unknown render_type");
-    return (le_ui_element_addr){0};
   }
+
   ui_element->position = button_create_data->position;
   ui_element->size = button_create_data->size;
 
@@ -834,6 +851,11 @@ le_ui_element_addr le_ui_button_double_state_create(
   ui_element->button_double_state.buttons[0] = button1_addr;
   ui_element->button_double_state.buttons[1] = button2_addr;
 
+  ui_element->position = Vector2Scale(
+      Vector2Add(button1_create_data->position, button2_create_data->size),
+      0.5f);
+  ui_element->size =
+      Vector2Max(button1_create_data->size, button2_create_data->size);
   le_ui_element_disable(ui_element->button_double_state.buttons[1]);
   ui_element->button_double_state.active_button = 0;
   return ui_element_addr;
@@ -920,7 +942,7 @@ void le_ui_mouse_press(void *ui_system_addr_vptr, le_data *event_data) {
       le_render_manager.window_camera);
 
   // has user defined callbacks running inside this
-  le_ui_mouse_hover_element_get(ui_system_addr, mouse_position);
+  le_ui_mouse_handle_hover(ui_system_addr, mouse_position);
 
   if (le_ui_event_state.is_hovered_exists) {
     le_ui_event_state.is_pressed_exists = 1;
@@ -942,7 +964,10 @@ void le_ui_mouse_rpress(void *ui_system_addr_vptr, le_data *event_data) {
   Vector2 mouse_position = GetScreenToWorld2D(
       (Vector2){event_data->mouse_position.x, event_data->mouse_position.y},
       le_render_manager.window_camera);
-  le_ui_mouse_hover_element_get(ui_system_addr, mouse_position);
+
+  // has user defined callbacks running inside this
+  le_ui_mouse_handle_hover(ui_system_addr, mouse_position);
+
   if (le_ui_event_state.is_hovered_exists) {
     le_ui_event_state.is_rpressed_exists = 1;
     le_ui_event_state.rpressed = le_ui_event_state.hovered;
@@ -962,21 +987,36 @@ void le_ui_mouse_release(void *ui_system_addr_vptr, le_data *event_data) {
   Vector2 mouse_position = GetScreenToWorld2D(
       (Vector2){event_data->mouse_position.x, event_data->mouse_position.y},
       le_render_manager.window_camera);
-  if (le_ui_event_state.is_pressed_exists) {
-    le_ui_element *element = le_ui_element_get(le_ui_event_state.pressed);
-    if (le_ui_mouse_is_hovering(mouse_position, le_ui_event_state.pressed)) {
-      if (element->type == LE_UI_BUTTON) {
-        // we are copying because callback may change addresses of elements
-        le_ui_button button_data = element->button;
-        if (button_data.callback_press) {
-          button_data.callback_press(&button_data.press_data);
-        }
-        if (button_data.event_press.channel_index != LE_EVENT_UNDEFINED) {
-          le_event_dispatch(button_data.event_press, &button_data.press_data);
+
+  do {
+    if (le_ui_event_state.is_pressed_exists) {
+      le_ui_element *element = le_ui_element_get(le_ui_event_state.pressed);
+      if (le_ui_mouse_is_hovering(mouse_position, le_ui_event_state.pressed)) {
+        if (element->type == LE_UI_BUTTON) {
+          // we are copying because callback may change addresses of elements
+          le_ui_element_addr element_addr_before_callback =
+              le_ui_event_state.pressed;
+          le_ui_button button_data = element->button;
+          if (button_data.callback_press) {
+            button_data.callback_press(&button_data.press_data);
+            element = le_ui_element_get(element_addr_before_callback);
+            if (!element) {
+              break;
+            }
+          }
+          if (button_data.event_press.channel_index != LE_EVENT_UNDEFINED) {
+            le_event_dispatch(button_data.event_press, &button_data.press_data);
+            element = le_ui_element_get(element_addr_before_callback);
+            if (!element) {
+              break;
+            }
+          }
+          // rewrite the data incase callbacks changes them.
+          element->button = button_data;
         }
       }
     }
-  }
+  } while (0);
 
   if (le_ui_event_state.is_pressed_exists) {
     le_ui_element *element = le_ui_element_get(le_ui_event_state.pressed);

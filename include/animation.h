@@ -14,7 +14,8 @@ typedef struct le_animation {
   void *data;
   void *data_on_update;
   void *data_on_finish;
-  void (*callback_on_update)(le_animation *animation, void *data, float dt);
+  void (*callback_on_update)(le_animation_addr animation_addr, void *data,
+                             float dt);
   void (*callback_on_finish)(le_animation_addr animation_addr, void *data);
   float delay;
   float duration_left;
@@ -27,7 +28,8 @@ typedef struct {
   void *data_on_finish;
   size_t data_on_update_size;
   size_t data_on_finish_size;
-  void (*callback_on_update)(le_animation *animation, void *data, float dt);
+  void (*callback_on_update)(le_animation_addr animation_addr, void *data,
+                             float dt);
   void (*callback_on_finish)(le_animation_addr animation_addr, void *data);
   float delay;
   float duration;
@@ -61,6 +63,8 @@ void le_animation_remove(le_animation_addr animation_addr);
 
 void le_animation_pause(le_animation_addr animation_addr);
 void le_animation_continue(le_animation_addr animation_addr);
+void le_animation_finish(le_animation_addr animation_addr);
+void le_animation_finish_without_callback(le_animation_addr animation_addr);
 
 // { STATIC INLINES
 static inline le_animation_system *

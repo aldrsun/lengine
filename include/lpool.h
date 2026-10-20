@@ -35,6 +35,10 @@ static inline lpool_handle lpool_handle_at(lpool *pool, size_t index) {
     return (lpool_handle){0};
   }
 
+  if (!pool->occupied[index]) {
+    return (lpool_handle){0};
+  }
+
   return (lpool_handle){
       .index = index,
       .generation = pool->generations[index],

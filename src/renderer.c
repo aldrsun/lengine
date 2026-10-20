@@ -87,7 +87,8 @@ le_line_renderer2d le_line_renderer_init(size_t initial_capacity) {
   return r;
 }
 
-void le_line_renderer_draw(le_line_renderer2d *r, lpool *pool_renderable) {
+static void le_line_renderer_draw(le_line_renderer2d *r,
+                                  lpool *pool_renderable) {
   size_t count = pool_renderable->count;
   if (count == 0)
     return;
@@ -247,7 +248,8 @@ le_rect_renderer2d le_rect_renderer_init(size_t max_rects) {
   return r;
 }
 
-void le_rect_renderer_draw(le_rect_renderer2d *r, lpool *pool_renderable) {
+static void le_rect_renderer_draw(le_rect_renderer2d *r,
+                                  lpool *pool_renderable) {
   size_t count = pool_renderable->count;
   if (count == 0)
     return;
@@ -327,8 +329,8 @@ void le_rect_renderer_free(le_rect_renderer2d *r) {
   *r = (le_rect_renderer2d){0};
 }
 
-static void le_render_context_init_batches(
-    le_render_context_addr render_context_addr) {
+static void
+le_render_context_init_batches(le_render_context_addr render_context_addr) {
   le_render_context *render_context =
       le_render_context_get(render_context_addr);
   if (!render_context) {
@@ -483,6 +485,11 @@ void le_render_system_zero_init(le_render_system *render_system) {
   *render_system = (le_render_system){
       .camera2d =
           (Camera2D){
+              .offset =
+                  (Vector2){
+                      le_render_manager.window_size.x / 2.0f,
+                      le_render_manager.window_size.y / 2.0f,
+                  },
               .zoom = 1.0f,
           },
   };
@@ -887,9 +894,9 @@ void le_renderable_button_change_state(
     le_renderable_addr renderable_addr,
     le_renderable_button_state button_state) {
   le_renderable *renderable = le_renderable_get(renderable_addr);
-  if (!renderable) {
-    LE_ERROR_CRITICAL(
-        "le_renderable_button_change_state: renderable does not exist");
+  if (!renderable || renderable->type != LE_RENDERABLE_BUTTON) {
+    LE_ERROR_CRITICAL("le_renderable_button_change_state: renderable does not "
+                      "exist, or its type is not LE_RENDERABLE_BUTTON");
     return;
   }
   le_renderable_button *button = (le_renderable_button *)&renderable->button;
@@ -897,7 +904,8 @@ void le_renderable_button_change_state(
     return;
 
   if (!button->render_data) {
-    LE_ERROR_CRITICAL("le_renderable_button_set_size: button->render_data is NULL");
+    LE_ERROR_CRITICAL(
+        "le_renderable_button_set_size: button->render_data is NULL");
     return;
   }
 
