@@ -33,9 +33,7 @@ void le_animation_manager_reset(void) {
         lpool_handle_at(&le_animation_manager.pool_animation_system, sindex));
   }
 
-  // probably user (of the lib) will only use this function on program exit,
-  // but anyways... dead systems are not expensive, so we can keep the generations.
-  lpool_clear(&le_animation_manager.pool_animation_system);
+  lpool_free(&le_animation_manager.pool_animation_system);
 }
 
 le_animation_system_addr le_animation_system_create(void) {

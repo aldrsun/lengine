@@ -1,6 +1,12 @@
 #ifndef LENGINE_H
 #define LENGINE_H
 
+/*
+  le_manager_*_reset also clears generations.
+    so lengine assumes nothing keeps le_*_addr once le_manager_*_reset is called.
+
+*/
+
 #include "address.h"
 #include "animation.h"
 #include "container.h"

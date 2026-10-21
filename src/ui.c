@@ -102,7 +102,7 @@ void le_ui_manager_reset(void) {
     le_ui_system_remove(ui_system_addr);
   }
 
-  lpool_clear(&le_ui_manager.pool_ui_system);
+  lpool_free(&le_ui_manager.pool_ui_system);
 
   le_ui_event_state = (le_ui_event_data){0};
   if (le_ui_listeners.flag_listeners_registered) {

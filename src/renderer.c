@@ -380,7 +380,7 @@ void le_render_manager_reset(void) {
     le_render_system_remove(render_system_addr);
   }
 
-  lpool_clear(&le_render_manager.pool_render_system);
+  lpool_free(&le_render_manager.pool_render_system);
 
   le_render_manager.window_camera = (Camera2D){.offset = (Vector2){0, 0},
                                                .rotation = 0,
