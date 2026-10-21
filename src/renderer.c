@@ -380,9 +380,7 @@ void le_render_manager_reset(void) {
     le_render_system_remove(render_system_addr);
   }
 
-  if (le_render_manager.pool_render_system.flag_initialized) {
-    lpool_free(&le_render_manager.pool_render_system);
-  }
+  lpool_clear(&le_render_manager.pool_render_system);
 
   le_render_manager.window_camera = (Camera2D){.offset = (Vector2){0, 0},
                                                .rotation = 0,
@@ -400,11 +398,16 @@ void le_render_manager_set_resource_system(
 void le_render_manager_set_virtual_resolution(size_t width, size_t height) {
   le_render_manager.virtual_resolution_width = width;
   le_render_manager.virtual_resolution_height = height;
+  if (le_render_manager.window_size.x > 0.0f &&
+      le_render_manager.window_size.y > 0.0f) {
+    le_render_manager_apply_window_size(le_render_manager.window_size);
+  }
 }
 
 void le_render_manager_apply_window_size(Vector2 window_size) {
   TraceLog(LOG_DEBUG, "new_window_size = (%f, %f)", window_size.x,
            window_size.y);
+  le_render_manager.window_size = window_size;
   float scale =
       fminf(window_size.x / le_render_manager.virtual_resolution_width,
             window_size.y / le_render_manager.virtual_resolution_height);
@@ -836,18 +839,31 @@ void le_renderable_text_set_size(__attribute__((unused))
   LE_ERROR_CRITICAL("le_renderable_text_set_size did not implement yet");
 }
 
+static void le_renderable_button_center_text(le_renderable_button *button) {
+  if (button->render_type != LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR ||
+      !button->render_data) {
+    return;
+  }
+  le_renderable_button_render_type_color *color_data =
+      (le_renderable_button_render_type_color *)button->render_data;
+
+  Vector2 text_size = {0.0f, 0.0f};
+  if (color_data->text) {
+    text_size = MeasureTextEx(
+        color_data->font ? *color_data->font : GetFontDefault(),
+        color_data->text, color_data->font_size, color_data->font_spacing);
+  }
+  color_data->text_relative_position.x = (button->size.x - text_size.x) / 2;
+  color_data->text_relative_position.y = (button->size.y - text_size.y) / 2;
+}
+
 void le_renderable_button_initialize(le_renderable_button *button) {
   if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR) {
     le_renderable_button_render_type_color *color_data =
         (le_renderable_button_render_type_color *)button->render_data;
     color_data->color_current = color_data->color_default;
     button->state = LE_RENDERABLE_BUTTON_STATE_DEFAULT;
-
-    Vector2 text_size = MeasureTextEx(
-        color_data->font ? *color_data->font : GetFontDefault(),
-        color_data->text, color_data->font_size, color_data->font_spacing);
-    color_data->text_relative_position.x = (button->size.x - text_size.x) / 2;
-    color_data->text_relative_position.y = (button->size.y - text_size.y) / 2;
+    le_renderable_button_center_text(button);
   } else if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE) {
     ((le_renderable_button_render_type_texture *)button->render_data)->tint =
         WHITE;
@@ -888,6 +904,7 @@ void le_renderable_button_move(le_renderable_button *button,
 
 void le_renderable_button_set_size(le_renderable_button *button, Vector2 size) {
   button->size = size;
+  le_renderable_button_center_text(button);
 }
 
 void le_renderable_button_change_state(

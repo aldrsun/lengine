@@ -194,7 +194,17 @@ void le_event_system_events_handle(le_event_system_addr system_addr) {
     if (sys->event_queue[ievent].data.custom_data.flag_free)
       free(sys->event_queue[ievent].data.custom_data.ptr);
   }
-  sys->event_queue_count = 0;
+
+  sys = &le_event_manager.systems[system_addr];
+  if (sys->event_queue_count < event_queue_count) {
+    // a listener re-created this system, its queue is already empty
+    // probably it will change when event is rewritten using lpool
+    return;
+  }
+  size_t remaining_count = sys->event_queue_count - event_queue_count;
+  memmove(sys->event_queue, sys->event_queue + event_queue_count,
+          sizeof(le_event) * remaining_count);
+  sys->event_queue_count = remaining_count;
 }
 
 void le_event_handle_all_events(void) {

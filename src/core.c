@@ -30,6 +30,8 @@ void le_initialize(int width, int height, const char *title,
   le_scene_make_active(scene_addr);
   le_scene_manager.flag_scene_changed = 0;
   InitWindow(width, height, title);
+  le_render_manager_apply_window_size(
+      (Vector2){GetScreenWidth(), GetScreenHeight()});
 }
 
 void le_run(void) {

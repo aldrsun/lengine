@@ -16,8 +16,6 @@ void le_timer_manager_reset(void) {
   if (!le_timer_manager.pool_timer_system.flag_initialized)
     return;
 
-  // manager reset restarts generations but we will trust users will handle that
-  // correctly.
   size_t timer_system_count = le_timer_manager.pool_timer_system.count;
   for (size_t system_index = 0; system_index < timer_system_count;
        system_index++) {
@@ -26,9 +24,8 @@ void le_timer_manager_reset(void) {
       lpool_free(&timer_system->pool_timer);
     }
   }
-  if (le_timer_manager.pool_timer_system.flag_initialized) {
-    lpool_free(&le_timer_manager.pool_timer_system);
-  }
+
+  lpool_clear(&le_timer_manager.pool_timer_system);
 }
 
 le_timer_system_addr le_timer_system_create(void) {

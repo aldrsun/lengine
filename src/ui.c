@@ -1,20 +1,89 @@
 #include "ui.h"
 
+#include <math.h>
 #include <string.h>
 
 #include <raylib.h>
 #include <raymath.h>
 
+#include "animation.h"
 #include "event.h"
 #include "lerror.h"
 #include "lmemory.h"
 
-// CONTAINER FUNCTIONS
-// {
-
+// { STATIC HELPERS
 static inline void le_ui_element_destroy_now_without_check(le_ui_element_addr);
 static inline void
 le_ui_element_destroy_now_if_exist(le_ui_element_addr ui_element_addr);
+
+static int le_ui_system_still_active(le_ui_system_addr ui_system_addr) {
+  if (!le_ui_system_get(ui_system_addr)) {
+    return 0;
+  }
+  if (!le_ui_listeners.flag_listeners_registered) {
+    return 1;
+  }
+  return lpool_handle_equal(le_ui_listeners.ui_system_addr, ui_system_addr);
+}
+
+static void le_ui_element_set_visual_state(le_ui_element *ui_element,
+                                           le_renderable_button_state state) {
+  if (ui_element->type != LE_UI_BUTTON || !ui_element->flag_renderable_exists) {
+    return;
+  }
+  le_renderable_button_change_state(ui_element->renderable_addr, state);
+}
+
+static int le_ui_context_get_camera(le_ui_context *ui_context,
+                                    Camera2D *camera) {
+  le_render_context *render_context =
+      le_render_context_get(ui_context->render_context_addr);
+  if (!render_context || !render_context->flag_use_camera2d) {
+    return 0;
+  }
+  le_render_system *render_system =
+      le_render_system_get(ui_context->render_context_addr.system_addr);
+  if (!render_system) {
+    return 0;
+  }
+  *camera = render_system->camera2d;
+  return 1;
+}
+
+static Vector2 le_ui_context_physics_to_render(le_ui_context *ui_context,
+                                               Vector2 in) {
+  if (ui_context->physics_to_render_transformation) {
+    return ui_context->physics_to_render_transformation(in);
+  }
+  return in;
+}
+
+static Vector2 le_ui_context_size_to_render(le_ui_context *ui_context,
+                                            Vector2 size) {
+  Vector2 size_render = le_ui_context_physics_to_render(ui_context, size);
+  size_render.x = fabsf(size_render.x);
+  size_render.y = fabsf(size_render.y);
+  return size_render;
+}
+
+static Vector2 le_ui_context_mouse_to_local(le_ui_context *ui_context,
+                                            Vector2 mouse_position) {
+  Camera2D camera;
+  if (le_ui_context_get_camera(ui_context, &camera)) {
+    mouse_position = GetScreenToWorld2D(
+        GetWorldToScreen2D(mouse_position, le_render_manager.window_camera),
+        camera);
+  }
+  if (ui_context->render_to_physics_transformation) {
+    mouse_position =
+        ui_context->render_to_physics_transformation(mouse_position);
+  }
+  return mouse_position;
+}
+// } STATIC HELPERS
+
+// CONTAINER FUNCTIONS
+// {
 
 le_ui_system_list le_ui_manager = {0};
 
@@ -32,7 +101,8 @@ void le_ui_manager_reset(void) {
 
     le_ui_system_remove(ui_system_addr);
   }
-  lpool_free(&le_ui_manager.pool_ui_system);
+
+  lpool_clear(&le_ui_manager.pool_ui_system);
 
   le_ui_event_state = (le_ui_event_data){0};
   if (le_ui_listeners.flag_listeners_registered) {
@@ -119,6 +189,32 @@ static void le_ui_event_state_forget(le_ui_element_addr *ui_element_addr) {
     le_ui_event_state.is_rpressed_exists = 0;
 }
 
+static void
+le_ui_event_state_forget_context(le_ui_context_addr *ui_context_addr) {
+  int *exists[3] = {
+      &le_ui_event_state.is_hovered_exists,
+      &le_ui_event_state.is_pressed_exists,
+      &le_ui_event_state.is_rpressed_exists,
+  };
+  le_ui_element_addr *addrs[3] = {
+      &le_ui_event_state.hovered,
+      &le_ui_event_state.pressed,
+      &le_ui_event_state.rpressed,
+  };
+  for (size_t i = 0; i < 3; i++) {
+    if (!*exists[i] || !le_ui_is_equal_context_addr(&addrs[i]->context_addr,
+                                                    ui_context_addr)) {
+      continue;
+    }
+    le_ui_element *ui_element = le_ui_element_get(*addrs[i]);
+    if (ui_element) {
+      le_ui_element_set_visual_state(ui_element,
+                                     LE_RENDERABLE_BUTTON_STATE_DEFAULT);
+    }
+    *exists[i] = 0;
+  }
+}
+
 void le_ui_system_apply_element_remove(le_ui_system_addr ui_system_addr) {
   le_ui_system *ui_system = le_ui_system_get(ui_system_addr);
   if (!ui_system) {
@@ -164,6 +260,32 @@ le_ui_context_addr le_ui_context_create(le_ui_system_addr ui_system_addr) {
   return new_context_addr;
 }
 
+void le_ui_context_set_world_space(
+    le_ui_context_addr ui_context_addr,
+    Vector2 (*physics_to_render_transformation)(Vector2 in),
+    Vector2 (*render_to_physics_transformation)(Vector2 in)) {
+  le_ui_context *ui_context = le_ui_context_get(ui_context_addr);
+  if (!ui_context) {
+    LE_ERROR_CRITICAL(
+        "le_ui_context_set_world_space: ui_context does not exist");
+    return;
+  }
+
+  le_render_context *render_context =
+      le_render_context_get(ui_context->render_context_addr);
+  if (!render_context) {
+    LE_ERROR_CRITICAL("le_ui_context_set_world_space: ui_context's "
+                      "render_context does not exist");
+    return;
+  }
+
+  render_context->flag_use_camera2d = 1;
+  ui_context->physics_to_render_transformation =
+      physics_to_render_transformation;
+  ui_context->render_to_physics_transformation =
+      render_to_physics_transformation;
+}
+
 void le_ui_context_make_active(le_ui_context_addr ui_context_addr) {
   le_ui_context *ui_context = le_ui_context_get(ui_context_addr);
   if (!ui_context) {
@@ -182,6 +304,7 @@ void le_ui_context_make_deactive(le_ui_context_addr ui_context_addr) {
     return;
   }
   ui_context->flag_handle_events = 0;
+  le_ui_event_state_forget_context(&ui_context_addr);
 
   le_render_context_make_deactive(ui_context->render_context_addr);
 }
@@ -268,6 +391,18 @@ void le_ui_element_disable(le_ui_element_addr ui_element_addr) {
     LE_ERROR_CRITICAL("le_ui_element_disable: ui_element does not exist");
     return;
   }
+
+  // disable only the active (and visible etc.) child.
+  if (ui_element->type == LE_UI_BUTTON_DOUBLE_STATE) {
+    le_ui_button_double_state *double_state = &ui_element->button_double_state;
+    double_state->flag_enabled = 0;
+    le_ui_element_disable(double_state->buttons[double_state->active_button]);
+    return;
+  }
+
+  le_ui_element_set_visual_state(ui_element,
+                                 LE_RENDERABLE_BUTTON_STATE_DEFAULT);
+  le_ui_event_state_forget(&ui_element_addr);
   ui_element->flag_handle_events = 0;
 
   if (ui_element->flag_renderable_exists) {
@@ -288,6 +423,15 @@ void le_ui_element_enable(le_ui_element_addr ui_element_addr) {
     LE_ERROR_CRITICAL("le_ui_element_enable: ui_element does not exist");
     return;
   }
+
+  // enable only its active child.
+  if (ui_element->type == LE_UI_BUTTON_DOUBLE_STATE) {
+    le_ui_button_double_state *double_state = &ui_element->button_double_state;
+    double_state->flag_enabled = 1;
+    le_ui_element_enable(double_state->buttons[double_state->active_button]);
+    return;
+  }
+
   ui_element->flag_handle_events = 1;
 
   if (ui_element->flag_renderable_exists) {
@@ -324,12 +468,9 @@ void le_ui_element_set_position(le_ui_element_addr ui_element_addr,
   }
 
   if (ui_element->flag_renderable_exists) {
-    Vector2 position_render = position;
-    if (ui_context->camera_2d && ui_context->physics_to_render_transformation) {
-      position_render = ui_context->physics_to_render_transformation(position);
-    }
-
-    le_renderable_ui_set_position(ui_element->renderable_addr, position_render);
+    le_renderable_ui_set_position(
+        ui_element->renderable_addr,
+        le_ui_context_physics_to_render(ui_context, position));
   }
 
   ui_element->position = position;
@@ -357,12 +498,9 @@ void le_ui_element_move(le_ui_element_addr ui_element_addr,
   }
 
   if (ui_element->flag_renderable_exists) {
-    Vector2 displacement_render = displacement;
-    if (ui_context->camera_2d && ui_context->physics_to_render_transformation) {
-      displacement_render =
-          ui_context->physics_to_render_transformation(displacement);
-    }
-    le_renderable_ui_move(ui_element->renderable_addr, displacement_render);
+    le_renderable_ui_move(
+        ui_element->renderable_addr,
+        le_ui_context_physics_to_render(ui_context, displacement));
   }
 
   ui_element->position = Vector2Add(ui_element->position, displacement);
@@ -393,15 +531,8 @@ void le_ui_element_set_size(le_ui_element_addr ui_element_addr, Vector2 size) {
   }
 
   if (ui_element->flag_renderable_exists) {
-    Vector2 size_render = size;
-    if (ui_context->camera_2d && ui_context->physics_to_render_transformation) {
-      size_render = ui_context->physics_to_render_transformation(size);
-      if (size_render.x < 0.0f)
-        size_render.x = -size_render.x;
-      if (size_render.y < 0.0f)
-        size_render.y = -size_render.y;
-    }
-    le_renderable_ui_set_size(ui_element->renderable_addr, size_render);
+    le_renderable_ui_set_size(ui_element->renderable_addr,
+                              le_ui_context_size_to_render(ui_context, size));
   }
 
   ui_element->size = size;
@@ -504,19 +635,8 @@ void le_ui_animation_create_move(Vector2 target, float duration, float delay,
     return;
   }
 
-  if (!ui_element->flag_renderable_exists) {
-    LE_ERROR_CRITICAL(
-        "le_ui_animation_create_move: ui_element's renderable does not exist");
-    return;
-  }
-
-  Vector2 current_position =
-      le_renderable_ui_get_position(ui_element->renderable_addr);
-
-  if (ui_context->camera_2d && ui_context->render_to_physics_transformation) {
-    current_position =
-        ui_context->render_to_physics_transformation(current_position);
-  }
+  // element position is already in physics coords
+  Vector2 current_position = ui_element->position;
 
   le_ui_animation_move animation_move = (le_ui_animation_move){
       .speed = (Vector2){(target.x - current_position.x) / duration,
@@ -652,6 +772,7 @@ void le_ui_element_remove(le_ui_element_addr ui_element_addr) {
   }
 
   ui_element->flag_handle_events = 0;
+  le_ui_event_state_forget(&ui_element_addr);
   // le_ui_system_apply_element_remove will be called before rendering,
   // so we dont need to do anything for rendering.
 }
@@ -680,18 +801,12 @@ void le_ui_element_reset(le_ui_element_addr ui_element_addr) {
   }
   lpool_clear(&ui_element->pool_animation_addr);
 
+  // removing a renderable does not depend on the element type
   if (ui_element->flag_renderable_exists) {
-    switch (ui_element->type) {
-    case LE_UI_BUTTON_DOUBLE_STATE:
-    case LE_UI_BUTTON:
-      le_renderable_remove(ui_element->renderable_addr);
-      break;
-    default:
-      LE_ERROR_CRITICAL("le_ui_element_reset: element type did not implement");
-      return;
-    }
+    le_renderable_remove(ui_element->renderable_addr);
   }
   ui_element->flag_renderable_exists = 0;
+  ui_element->renderable_addr = (le_renderable_addr){0};
 }
 
 // } // CONTAINER FUNCTIONS
@@ -754,19 +869,11 @@ le_ui_button_create(le_ui_context_addr context_addr,
     ui_button->drag_data = *button_create_data->drag_data;
   }
 
-  Vector2 render_position = button_create_data->position;
-  Vector2 render_size = button_create_data->size;
   le_ui_context *context = le_ui_context_get(context_addr);
-  if (context->camera_2d && context->physics_to_render_transformation) {
-    render_position =
-        context->physics_to_render_transformation(button_create_data->position);
-    render_size =
-        context->physics_to_render_transformation(button_create_data->size);
-    if (render_size.x < 0.0f)
-      render_size.x = -render_size.x;
-    if (render_size.y < 0.0f)
-      render_size.y = -render_size.y;
-  }
+  Vector2 render_position =
+      le_ui_context_physics_to_render(context, button_create_data->position);
+  Vector2 render_size =
+      le_ui_context_size_to_render(context, button_create_data->size);
 
   le_renderable *renderable = le_renderable_get(ui_element->renderable_addr);
   renderable->type = LE_RENDERABLE_BUTTON;
@@ -851,13 +958,12 @@ le_ui_element_addr le_ui_button_double_state_create(
   ui_element->button_double_state.buttons[0] = button1_addr;
   ui_element->button_double_state.buttons[1] = button2_addr;
 
-  ui_element->position = Vector2Scale(
-      Vector2Add(button1_create_data->position, button2_create_data->size),
-      0.5f);
+  ui_element->position = button1_create_data->position;
   ui_element->size =
       Vector2Max(button1_create_data->size, button2_create_data->size);
-  le_ui_element_disable(ui_element->button_double_state.buttons[1]);
   ui_element->button_double_state.active_button = 0;
+  ui_element->button_double_state.flag_enabled = 1;
+  le_ui_element_disable(ui_element->button_double_state.buttons[1]);
   return ui_element_addr;
 }
 
@@ -876,9 +982,16 @@ void le_ui_button_double_state_change_state(le_ui_element_addr ui_element_addr,
     return;
   }
   le_ui_button_double_state *double_state = &ui_element->button_double_state;
-  le_ui_element_disable(double_state->buttons[double_state->active_button]);
-  le_ui_element_enable(double_state->buttons[state]);
+  le_ui_element_addr old_button =
+      double_state->buttons[double_state->active_button];
+  le_ui_element_addr new_button = double_state->buttons[state];
+  uint8_t flag_enabled = double_state->flag_enabled;
   double_state->active_button = state;
+
+  le_ui_element_disable(old_button);
+  if (flag_enabled) {
+    le_ui_element_enable(new_button);
+  }
 }
 
 // EVENT LISTENERS
@@ -935,201 +1048,187 @@ void le_ui_mouse_move(void *ui_system_addr_vptr, le_data *event_data) {
   le_ui_mouse_handle_hover(ui_system_addr, mouse_position);
 }
 
-void le_ui_mouse_press(void *ui_system_addr_vptr, le_data *event_data) {
-  le_ui_system_addr ui_system_addr = *(le_ui_system_addr *)ui_system_addr_vptr;
+static void le_ui_mouse_press_common(le_ui_system_addr ui_system_addr,
+                                     le_data *event_data,
+                                     int *is_pressed_exists,
+                                     le_ui_element_addr *pressed) {
   Vector2 mouse_position = GetScreenToWorld2D(
       (Vector2){event_data->mouse_position.x, event_data->mouse_position.y},
       le_render_manager.window_camera);
 
   // has user defined callbacks running inside this
   le_ui_mouse_handle_hover(ui_system_addr, mouse_position);
-
-  if (le_ui_event_state.is_hovered_exists) {
-    le_ui_event_state.is_pressed_exists = 1;
-    le_ui_event_state.pressed = le_ui_event_state.hovered;
-
-    le_ui_element *element = le_ui_element_get(le_ui_event_state.pressed);
-    if (element) { // callback may delete element
-      le_renderable_button_change_state(element->renderable_addr,
-                                        LE_RENDERABLE_BUTTON_STATE_PRESSED);
-    } else {
-      le_ui_event_state.is_hovered_exists = 0;
-      le_ui_event_state.is_pressed_exists = 0;
-    }
+  if (!le_ui_system_still_active(ui_system_addr) ||
+      !le_ui_event_state.is_hovered_exists) {
+    return;
   }
+
+  le_ui_element *element = le_ui_element_get(le_ui_event_state.hovered);
+  if (!element) { // callback may delete element
+    le_ui_event_state.is_hovered_exists = 0;
+    return;
+  }
+
+  *is_pressed_exists = 1;
+  *pressed = le_ui_event_state.hovered;
+  le_ui_element_set_visual_state(element, LE_RENDERABLE_BUTTON_STATE_PRESSED);
+}
+
+void le_ui_mouse_press(void *ui_system_addr_vptr, le_data *event_data) {
+  le_ui_mouse_press_common(*(le_ui_system_addr *)ui_system_addr_vptr,
+                           event_data, &le_ui_event_state.is_pressed_exists,
+                           &le_ui_event_state.pressed);
 }
 
 void le_ui_mouse_rpress(void *ui_system_addr_vptr, le_data *event_data) {
-  le_ui_system_addr ui_system_addr = *(le_ui_system_addr *)ui_system_addr_vptr;
+  le_ui_mouse_press_common(*(le_ui_system_addr *)ui_system_addr_vptr,
+                           event_data, &le_ui_event_state.is_rpressed_exists,
+                           &le_ui_event_state.rpressed);
+}
+
+static void le_ui_mouse_release_common(le_ui_system_addr ui_system_addr,
+                                       le_data *event_data,
+                                       int *is_pressed_exists,
+                                       le_ui_element_addr *pressed,
+                                       int flag_right) {
   Vector2 mouse_position = GetScreenToWorld2D(
       (Vector2){event_data->mouse_position.x, event_data->mouse_position.y},
       le_render_manager.window_camera);
 
-  // has user defined callbacks running inside this
-  le_ui_mouse_handle_hover(ui_system_addr, mouse_position);
+  if (*is_pressed_exists) {
+    le_ui_element_addr pressed_addr = *pressed;
+    le_ui_element *element = le_ui_element_get(pressed_addr);
+    if (element && element->type == LE_UI_BUTTON &&
+        le_ui_mouse_is_hovering(mouse_position, pressed_addr)) {
+      // we are copying because callback may change addresses of elements
+      le_ui_button button = element->button;
+      void (*callback)(le_data *) =
+          flag_right ? button.callback_rpress : button.callback_press;
+      le_data *data = flag_right ? &button.rpress_data : &button.press_data;
+      le_event_channel_addr channel =
+          flag_right ? button.event_rpress : button.event_press;
 
-  if (le_ui_event_state.is_hovered_exists) {
-    le_ui_event_state.is_rpressed_exists = 1;
-    le_ui_event_state.rpressed = le_ui_event_state.hovered;
-    le_ui_element *element = le_ui_element_get(le_ui_event_state.rpressed);
-    if (element) {
-      le_renderable_button_change_state(element->renderable_addr,
-                                        LE_RENDERABLE_BUTTON_STATE_PRESSED);
-    } else {
-      le_ui_event_state.is_hovered_exists = 0;
-      le_ui_event_state.is_rpressed_exists = 0;
+      if (callback) {
+        callback(data);
+      }
+
+      // callbacks change their data through the pointer they are given
+      element = le_ui_element_get(pressed_addr);
+      if (element) {
+        if (flag_right) {
+          element->button.rpress_data = *data;
+        } else {
+          element->button.press_data = *data;
+        }
+      }
+
+      if (!le_ui_system_still_active(ui_system_addr)) {
+        // callback removed this system
+        // hence we do not need to do anything for the element (pressed_addr)
+        return;
+        /*
+        if (element) {
+          le_ui_element_set_visual_state(element,
+            LE_RENDERABLE_BUTTON_STATE_DEFAULT);
+        }
+        return;
+        */
+      }
+
+      if (element && channel.channel_index != LE_EVENT_UNDEFINED) {
+        le_event_dispatch(channel, data);
+      }
     }
   }
+
+  if (*is_pressed_exists) {
+    le_ui_element *element = le_ui_element_get(*pressed);
+    if (element) {
+      le_ui_element_set_visual_state(element,
+                                     LE_RENDERABLE_BUTTON_STATE_DEFAULT);
+    }
+    *is_pressed_exists = 0;
+  }
+
+  le_ui_mouse_handle_hover(ui_system_addr, mouse_position);
 }
 
 void le_ui_mouse_release(void *ui_system_addr_vptr, le_data *event_data) {
-  le_ui_system_addr ui_system_addr = *(le_ui_system_addr *)ui_system_addr_vptr;
-  Vector2 mouse_position = GetScreenToWorld2D(
-      (Vector2){event_data->mouse_position.x, event_data->mouse_position.y},
-      le_render_manager.window_camera);
-
-  do {
-    if (le_ui_event_state.is_pressed_exists) {
-      le_ui_element *element = le_ui_element_get(le_ui_event_state.pressed);
-      if (le_ui_mouse_is_hovering(mouse_position, le_ui_event_state.pressed)) {
-        if (element->type == LE_UI_BUTTON) {
-          // we are copying because callback may change addresses of elements
-          le_ui_element_addr element_addr_before_callback =
-              le_ui_event_state.pressed;
-          le_ui_button button_data = element->button;
-          if (button_data.callback_press) {
-            button_data.callback_press(&button_data.press_data);
-            element = le_ui_element_get(element_addr_before_callback);
-            if (!element) {
-              break;
-            }
-          }
-          if (button_data.event_press.channel_index != LE_EVENT_UNDEFINED) {
-            le_event_dispatch(button_data.event_press, &button_data.press_data);
-            element = le_ui_element_get(element_addr_before_callback);
-            if (!element) {
-              break;
-            }
-          }
-          // rewrite the data incase callbacks changes them.
-          element->button = button_data;
-        }
-      }
-    }
-  } while (0);
-
-  if (le_ui_event_state.is_pressed_exists) {
-    le_ui_element *element = le_ui_element_get(le_ui_event_state.pressed);
-    if (element) {
-      le_renderable_button_change_state(element->renderable_addr,
-                                        LE_RENDERABLE_BUTTON_STATE_DEFAULT);
-    }
-    le_ui_event_state.is_pressed_exists = 0;
-  }
-
-  le_ui_mouse_handle_hover(ui_system_addr, mouse_position);
+  le_ui_mouse_release_common(*(le_ui_system_addr *)ui_system_addr_vptr,
+                             event_data, &le_ui_event_state.is_pressed_exists,
+                             &le_ui_event_state.pressed, 0);
 }
 
 void le_ui_mouse_rrelease(void *ui_system_addr_vptr, le_data *event_data) {
-  le_ui_system_addr ui_system_addr = *(le_ui_system_addr *)ui_system_addr_vptr;
-  Vector2 mouse_position = GetScreenToWorld2D(
-      (Vector2){event_data->mouse_position.x, event_data->mouse_position.y},
-      le_render_manager.window_camera);
-  if (le_ui_event_state.is_rpressed_exists) {
-    le_ui_element *element = le_ui_element_get(le_ui_event_state.rpressed);
-    if (le_ui_mouse_is_hovering(mouse_position, le_ui_event_state.rpressed)) {
-      if (element->type == LE_UI_BUTTON) {
-        le_ui_button button_data = element->button;
-        if (button_data.callback_rpress) {
-          button_data.callback_rpress(&button_data.rpress_data);
-        }
-        if (button_data.event_rpress.channel_index != LE_EVENT_UNDEFINED) {
-          le_event_dispatch(button_data.event_rpress, &button_data.rpress_data);
-        }
-      }
-    }
-  }
-
-  if (le_ui_event_state.is_rpressed_exists) {
-    le_ui_element *element = le_ui_element_get(le_ui_event_state.rpressed);
-    if (element) {
-      le_renderable_button_change_state(element->renderable_addr,
-                                        LE_RENDERABLE_BUTTON_STATE_DEFAULT);
-    }
-    le_ui_event_state.is_rpressed_exists = 0;
-  }
-
-  le_ui_mouse_handle_hover(ui_system_addr, mouse_position);
+  le_ui_mouse_release_common(*(le_ui_system_addr *)ui_system_addr_vptr,
+                             event_data, &le_ui_event_state.is_rpressed_exists,
+                             &le_ui_event_state.rpressed, 1);
 }
 
-void le_ui_mouse_drag(__attribute__((unused)) void *ptr,
-                      le_data *event_data_screen) {
+void le_ui_mouse_drag(void *ui_system_addr_vptr, le_data *event_data_screen) {
   if (!le_ui_event_state.is_pressed_exists)
     return;
-  Vector2 previous_mouse_position;
-  Vector2 mouse_position;
-  Vector2 relative_delta;
+  le_ui_system_addr ui_system_addr = *(le_ui_system_addr *)ui_system_addr_vptr;
+  le_ui_element_addr pressed_addr = le_ui_event_state.pressed;
 
-  le_ui_context *context =
-      le_ui_context_get(le_ui_event_state.pressed.context_addr);
+  le_ui_context *context = le_ui_context_get(pressed_addr.context_addr);
   if (!context) {
     LE_ERROR_CRITICAL(
         "le_ui_mouse_drag: pressed element's ui_context does not exist");
     return;
   }
 
-  le_data event_data;
-  if (context->camera_2d && context->render_to_physics_transformation) {
-    previous_mouse_position = context->render_to_physics_transformation(
-        GetScreenToWorld2D((Vector2){event_data_screen->mouse_move.x -
-                                         event_data_screen->mouse_move.delta_x,
-                                     event_data_screen->mouse_move.y -
-                                         event_data_screen->mouse_move.delta_y},
-                           *context->camera_2d));
-    mouse_position = context->render_to_physics_transformation(
-        GetScreenToWorld2D((Vector2){event_data_screen->mouse_move.x,
-                                     event_data_screen->mouse_move.y},
-                           *context->camera_2d));
-    relative_delta = Vector2Subtract(mouse_position, previous_mouse_position);
-    event_data.mouse_move_world = (le_data_mouse_move_world){
-        .position = mouse_position, .delta = relative_delta};
-  } else {
-    event_data = *event_data_screen;
-    previous_mouse_position =
-        GetScreenToWorld2D((Vector2){event_data_screen->mouse_move.x -
-                                         event_data_screen->mouse_move.delta_x,
-                                     event_data_screen->mouse_move.y -
-                                         event_data_screen->mouse_move.delta_y},
-                           le_render_manager.window_camera);
-    mouse_position =
-        GetScreenToWorld2D((Vector2){event_data_screen->mouse_move.x,
-                                     event_data_screen->mouse_move.y},
-                           le_render_manager.window_camera);
-    relative_delta = Vector2Subtract(mouse_position, previous_mouse_position);
-  }
-
-  le_ui_element *ui_element = le_ui_element_get(le_ui_event_state.pressed);
+  le_ui_element *ui_element = le_ui_element_get(pressed_addr);
   if (!ui_element) {
     LE_ERROR_CRITICAL("le_ui_mouse_drag: ui_element le_ui_event_state.pressed "
                       "does not exist");
     return;
   }
+  if (ui_element->type != LE_UI_BUTTON) {
+    return;
+  }
+
+  Vector2 previous_mouse_position = le_ui_context_mouse_to_local(
+      context,
+      GetScreenToWorld2D((Vector2){event_data_screen->mouse_move.x -
+                                       event_data_screen->mouse_move.delta_x,
+                                   event_data_screen->mouse_move.y -
+                                       event_data_screen->mouse_move.delta_y},
+                         le_render_manager.window_camera));
+  Vector2 mouse_position = le_ui_context_mouse_to_local(
+      context, GetScreenToWorld2D((Vector2){event_data_screen->mouse_move.x,
+                                            event_data_screen->mouse_move.y},
+                                  le_render_manager.window_camera));
+  Vector2 relative_delta =
+      Vector2Subtract(mouse_position, previous_mouse_position);
+
+  le_data event_data = *event_data_screen;
+  Camera2D camera;
+  if (le_ui_context_get_camera(context, &camera)) {
+    event_data.mouse_move_world = (le_data_mouse_move_world){
+        .position = mouse_position, .delta = relative_delta};
+  }
+
+  if (ui_element->flag_is_draggable) {
+    le_ui_element_move(pressed_addr, relative_delta);
+  }
 
   le_ui_button button = ui_element->button;
-  switch (ui_element->type) {
-  case LE_UI_BUTTON:
-    if (ui_element->flag_is_draggable) {
-      le_ui_element_move(le_ui_event_state.pressed, relative_delta);
+  if (button.callback_drag) {
+    button.callback_drag(&button.drag_data, &event_data);
+
+    // callbacks can change their data through the pointer they are given
+
+    ui_element = le_ui_element_get(pressed_addr);
+    if (ui_element) {
+      ui_element->button.drag_data = button.drag_data;
     }
-    if (button.callback_drag) {
-      button.callback_drag(&button.drag_data, &event_data);
+    if (!ui_element || !le_ui_system_still_active(ui_system_addr)) {
+      return;
     }
-    if (button.event_drag.channel_index != LE_EVENT_UNDEFINED) {
-      le_event_dispatch(button.event_drag, &button.drag_data);
-    }
-    break;
-  default:
-    break;
+  }
+  if (button.event_drag.channel_index != LE_EVENT_UNDEFINED) {
+    le_event_dispatch(button.event_drag, &button.drag_data);
   }
 }
 
@@ -1151,8 +1250,8 @@ void le_ui_mouse_handle_hover(le_ui_system_addr ui_system_addr,
                                      &le_ui_event_state.pressed)))) {
     le_ui_element *element = le_ui_element_get(hovered_before);
     if (element) {
-      le_renderable_button_change_state(element->renderable_addr,
-                                        LE_RENDERABLE_BUTTON_STATE_DEFAULT);
+      le_ui_element_set_visual_state(element,
+                                     LE_RENDERABLE_BUTTON_STATE_DEFAULT);
     }
   }
 
@@ -1160,8 +1259,8 @@ void le_ui_mouse_handle_hover(le_ui_system_addr ui_system_addr,
       !le_ui_event_state.is_pressed_exists) {
     le_ui_element *element = le_ui_element_get(hovered_before);
     if (element) {
-      le_renderable_button_change_state(element->renderable_addr,
-                                        LE_RENDERABLE_BUTTON_STATE_DEFAULT);
+      le_ui_element_set_visual_state(element,
+                                     LE_RENDERABLE_BUTTON_STATE_DEFAULT);
     }
   }
 
@@ -1173,15 +1272,15 @@ void le_ui_mouse_handle_hover(le_ui_system_addr ui_system_addr,
                         "is not a valid ui_element");
       return;
     }
-    le_renderable_button_change_state(element->renderable_addr,
-                                      LE_RENDERABLE_BUTTON_STATE_HOVERED);
+    le_ui_element_set_visual_state(element, LE_RENDERABLE_BUTTON_STATE_HOVERED);
   }
 }
 
 int le_ui_mouse_is_hovering(Vector2 mouse_position,
                             le_ui_element_addr ui_element_addr) {
   le_ui_element *element = le_ui_element_get(ui_element_addr);
-  if (!element) {
+  if (!element || !element->flag_handle_events ||
+      element->flag_queued_for_delete) {
     return 0;
   }
 
@@ -1191,13 +1290,11 @@ int le_ui_mouse_is_hovering(Vector2 mouse_position,
         "le_ui_mouse_is_hovering: element exists but its context not");
     return 0;
   }
-
-  if (context->camera_2d && context->render_to_physics_transformation) {
-    mouse_position =
-        context->render_to_physics_transformation(GetScreenToWorld2D(
-            GetWorldToScreen2D(mouse_position, le_render_manager.window_camera),
-            *context->camera_2d));
+  if (!context->flag_handle_events) {
+    return 0;
   }
+
+  mouse_position = le_ui_context_mouse_to_local(context, mouse_position);
   return CheckCollisionPointRec(
       mouse_position, (Rectangle){element->position.x, element->position.y,
                                   element->size.x, element->size.y});
@@ -1220,15 +1317,8 @@ void le_ui_mouse_hover_element_get(le_ui_system_addr ui_system_addr,
       continue;
     }
 
-    Vector2 mouse_position_final = mouse_position;
-
-    if (ui_context->camera_2d && ui_context->render_to_physics_transformation) {
-      mouse_position_final =
-          ui_context->render_to_physics_transformation(GetScreenToWorld2D(
-              GetWorldToScreen2D(mouse_position,
-                                 le_render_manager.window_camera),
-              *ui_context->camera_2d));
-    }
+    Vector2 mouse_position_final =
+        le_ui_context_mouse_to_local(ui_context, mouse_position);
 
     size_t ui_element_count = ui_context->pool_ui_element.count;
     for (size_t ielement = ui_element_count; ielement-- > 0;) {
@@ -1266,6 +1356,15 @@ void le_ui_mouse_hover_element_get(le_ui_system_addr ui_system_addr,
           le_ui_button button = element->button;
           if (button.callback_hover) {
             button.callback_hover(&button.hover_data);
+
+            // callbacks can change their data through the pointer they are given
+            element = le_ui_element_get(current_hovered);
+            if (element) {
+              element->button.hover_data = button.hover_data;
+            }
+            if (!element || !le_ui_system_still_active(ui_system_addr)) {
+              return;
+            }
           }
           if (button.event_hover.channel_index != LE_EVENT_UNDEFINED) {
             le_event_dispatch(button.event_hover, &(button.hover_data));

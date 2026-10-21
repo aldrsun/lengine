@@ -2,15 +2,15 @@
 #define LE_UI_H
 
 /*
-  le_ui_manager_reset also resets generations
   le_ui_manager_reset must be run before le_render_manager_reset
   le_ui_element_remove does not actually remove an element
       it pushes elements to be removed into a queue.
       later, le_ui_system_apply_element_remove actually removes
       them.
-  physics_to_render and render_to_physics transformations
-    must not contain translations (they have to be linear mappings)
-    and if they exists, camera_2d must defined too.
+  le_ui_context_set_world_space makes a context use its render system's
+    camera2d. call it right after le_ui_context_create, before adding
+    elements. physics_to_render and render_to_physics transformations
+    must not contain translations (they have to be linear mappings).
 
   ui_animation is not complete, it is like a placeholder for now. so do not
     expect precise behaviour.
@@ -51,6 +51,7 @@ typedef struct {
 typedef struct {
   le_ui_element_addr buttons[2];
   uint8_t active_button;
+  uint8_t flag_enabled;
 } le_ui_button_double_state;
 
 typedef struct {
@@ -102,7 +103,7 @@ typedef struct {
 
 typedef struct {
   lpool pool_ui_element;
-  Camera2D *camera_2d;
+  // NULL means identity. set using le_ui_context_set_world_space
   Vector2 (*render_to_physics_transformation)(Vector2 in);
   Vector2 (*physics_to_render_transformation)(Vector2 in);
   le_render_context_addr render_context_addr;
@@ -133,6 +134,10 @@ void le_ui_system_reset(le_ui_system_addr ui_system_addr);
 void le_ui_system_apply_element_remove(le_ui_system_addr ui_system_addr);
 
 le_ui_context_addr le_ui_context_create(le_ui_system_addr ui_system_addr);
+void le_ui_context_set_world_space(
+    le_ui_context_addr ui_context_addr,
+    Vector2 (*physics_to_render_transformation)(Vector2 in),
+    Vector2 (*render_to_physics_transformation)(Vector2 in));
 void le_ui_context_make_active(le_ui_context_addr ui_context_addr);
 void le_ui_context_make_deactive(le_ui_context_addr ui_context_addr);
 void le_ui_context_remove(le_ui_context_addr ui_context_addr);
@@ -281,12 +286,16 @@ le_ui_element_get_renderable_ptr(le_ui_element_addr element_addr) {
   return le_renderable_get(ui_element->renderable_addr);
 }
 
+static inline int le_ui_is_equal_context_addr(le_ui_context_addr *addr1,
+                                              le_ui_context_addr *addr2) {
+  return lpool_handle_equal(addr1->system_addr, addr2->system_addr) &&
+         lpool_handle_equal(addr1->context, addr2->context);
+}
+
 static inline int le_ui_is_equal_element_addr(le_ui_element_addr *addr1,
                                               le_ui_element_addr *addr2) {
-  return lpool_handle_equal(addr1->context_addr.system_addr,
-                            addr2->context_addr.system_addr) &&
-         lpool_handle_equal(addr1->context_addr.context,
-                            addr2->context_addr.context) &&
+  return le_ui_is_equal_context_addr(&addr1->context_addr,
+                                     &addr2->context_addr) &&
          lpool_handle_equal(addr1->element, addr2->element);
 }
 // } STATIC INLINES

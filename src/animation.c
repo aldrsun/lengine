@@ -32,7 +32,10 @@ void le_animation_manager_reset(void) {
     le_animation_system_remove(
         lpool_handle_at(&le_animation_manager.pool_animation_system, sindex));
   }
-  lpool_free(&le_animation_manager.pool_animation_system);
+
+  // probably user (of the lib) will only use this function on program exit,
+  // but anyways... dead systems are not expensive, so we can keep the generations.
+  lpool_clear(&le_animation_manager.pool_animation_system);
 }
 
 le_animation_system_addr le_animation_system_create(void) {
@@ -101,9 +104,15 @@ void le_animation_system_update_animations(
     return;
   }
 
+  animation_system->update_counter++;
+
   for (size_t i = 0; i < animation_system->pool_animation.count; i++) {
     le_animation *animation = le_animation_get_at(animation_system, i);
     if (!animation || animation->flag_paused) {
+      continue;
+    }
+
+    if (animation->created_at_update == animation_system->update_counter) {
       continue;
     }
 
@@ -214,6 +223,13 @@ le_animation_create(le_animation_system_addr animation_system_addr,
     return (le_animation_addr){0};
   }
 
+  if (!(animation_create_data->duration >= 0.0f) ||
+      !(animation_create_data->delay >= 0.0f)) {
+    LE_ERROR_CRITICAL(
+        "le_animation_create: duration and delay must be positive or zero");
+    return (le_animation_addr){0};
+  }
+
   le_animation_addr new_animation_addr = (le_animation_addr){
       .animation_system_addr = animation_system_addr,
       .animation = lpool_add(&animation_system->pool_animation),
@@ -226,6 +242,7 @@ le_animation_create(le_animation_system_addr animation_system_addr,
       .callback_on_update = animation_create_data->callback_on_update,
       .duration_left = animation_create_data->duration,
       .delay = animation_create_data->delay,
+      .created_at_update = animation_system->update_counter,
   };
 
   if (data_total_size > 0) {
@@ -311,6 +328,7 @@ void le_animation_finish(le_animation_addr animation_addr) {
   if (animation->flag_finished) {
     return;
   }
+  animation->flag_finished = 1;
 
   if (animation->callback_on_finish) {
     animation->callback_on_finish(animation_addr, animation->data_on_finish);
@@ -324,10 +342,6 @@ void le_animation_finish_without_callback(le_animation_addr animation_addr) {
   le_animation *animation = le_animation_get(animation_addr);
   if (!animation) {
     LE_ERROR_CRITICAL("le_animation_continue: animation does not exist");
-    return;
-  }
-
-  if (animation->flag_finished) {
     return;
   }
 

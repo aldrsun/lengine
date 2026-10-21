@@ -19,6 +19,7 @@ typedef struct le_animation {
   void (*callback_on_finish)(le_animation_addr animation_addr, void *data);
   float delay;
   float duration_left;
+  uint32_t created_at_update;
   uint8_t flag_paused;
   uint8_t flag_finished;
 } le_animation;
@@ -37,6 +38,7 @@ typedef struct {
 
 typedef struct {
   lpool pool_animation;
+  uint32_t update_counter;
 } le_animation_system;
 
 typedef struct {
