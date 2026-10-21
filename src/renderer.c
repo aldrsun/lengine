@@ -447,6 +447,8 @@ le_render_system_addr le_render_system_create(void) {
       &le_render_manager.pool_render_system, new_render_system_addr);
   le_render_system_zero_init(render_system);
   lpool_init(&render_system->pool_render_context, sizeof(le_render_context));
+  lpool_init(&render_system->pool_render_context_order,
+             sizeof(le_render_context_order_entry));
   return new_render_system_addr;
 }
 
@@ -458,6 +460,7 @@ void le_render_system_remove(le_render_system_addr render_system_addr) {
   }
   le_render_system_reset(render_system_addr);
   lpool_free(&render_system->pool_render_context);
+  le_free(&render_system->pool_render_context_order);
   lpool_remove(&le_render_manager.pool_render_system, render_system_addr);
 }
 
@@ -482,6 +485,8 @@ void le_render_system_reset(le_render_system_addr render_system_addr) {
         .system_addr = render_system_addr,
         .context = lpool_handle_at(&render_system->pool_render_context, i)});
   }
+
+  lpool_clear(&render_system->pool_render_context_order);
 }
 
 void le_render_system_zero_init(le_render_system *render_system) {
@@ -510,6 +515,17 @@ le_render_context_create(le_render_system_addr render_system_addr,
   lpool_handle new_context_handle =
       lpool_add(&render_system->pool_render_context);
   new_context_addr.context = new_context_handle;
+
+  render_system->flag_order_dirty = 1;
+
+  lpool_handle new_context_order_handle =
+      lpool_add(&render_system->pool_render_context_order);
+  le_render_context_order_entry *new_context_order_entry = lpool_get(
+      &render_system->pool_render_context_order, new_context_order_handle);
+  new_context_order_entry->context = new_context_handle;
+  new_context_order_entry->creation = render_system->context_creation_count;
+
+  render_system->context_creation_count++;
 
   le_render_context *new_context = le_render_context_get(new_context_addr);
   lpool_init(&new_context->pool_renderable, sizeof(le_renderable));
@@ -605,6 +621,34 @@ void le_renderable_reserve(le_render_context_addr context_addr, size_t size) {
   }
 
   lpool_reserve(&context->pool_renderable, size);
+}
+
+static int le_render_context_order_cmp(const void *a, const void *b) {
+  const le_render_context_order_entry *x = a, *y = b;
+  if (x->layer != y->layer)
+    return x->layer < y->layer ? -1 : 1;
+  return (x->creation > y->creation) - (x->creation < y->creation);
+}
+
+void le_render_system_sort_contexts(le_render_system_addr addr) {
+  le_render_system *sys = le_render_system_get(addr);
+  if (!sys) {
+    LE_ERROR_CRITICAL(
+        "le_render_system_sort_contexts: render_system does not exist");
+    return;
+  }
+
+  lpool *order = &sys->pool_render_context_order;
+  for (size_t i = 0; i < order->count; i++) {
+    le_render_context_order_entry *entry = lpool_get_at(order, i);
+    if (entry && !lpool_get(&sys->pool_render_context, entry->context))
+      lpool_remove(order, lpool_handle_at(order, i));
+  }
+
+  lpool_sort(order, le_render_context_order_cmp);
+
+  sys->flag_order_dirty = 0;
+  sys->order_version++;
 }
 
 le_renderable_addr
@@ -965,13 +1009,22 @@ void le_render_system_render(le_render_system_addr render_system_addr) {
     return;
   }
 
+  if (render_system->flag_order_dirty)
+    le_render_system_sort_contexts(render_system_addr);
+
   rlDisableDepthTest();
   rlDisableDepthMask();
   rlDisableBackfaceCulling();
 
-  size_t context_count = render_system->pool_render_context.count;
-  for (size_t i = 0; i < context_count; i++) {
-    le_render_context *context = le_render_context_get_at(render_system, i);
+  size_t context_order_count = render_system->pool_render_context_order.count;
+  for (size_t i = 0; i < context_order_count; i++) {
+    le_render_context_order_entry *context_order_entry =
+        lpool_get_at(&render_system->pool_render_context_order, i);
+    if (!context_order_entry) {
+      continue;
+    }
+    le_render_context *context = lpool_get(&render_system->pool_render_context,
+                                           context_order_entry->context);
     if (!context || context->flag_hidden) {
       continue;
     }

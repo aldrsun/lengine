@@ -158,3 +158,31 @@ void lpool_free(lpool *pool) {
   }
   *pool = (lpool){0};
 }
+
+void lpool_sort(lpool *pool, int (*cmp)(const void *, const void *)) {
+  if (!pool->flag_initialized) {
+    LE_ERROR_CRITICAL("lpool_sort: pool is uninitialized");
+    return;
+  }
+
+  size_t w = 0;
+  for (size_t i = 0; i < pool->count; i++) {
+    if (!pool->occupied[i])
+      continue;
+    if (w != i) // w < i, so the regions never overlap
+      memcpy((uint8_t *)pool->elements + w * pool->element_size,
+             (uint8_t *)pool->elements + i * pool->element_size,
+             pool->element_size);
+    w++;
+  }
+
+  qsort(pool->elements, w, pool->element_size, cmp);
+
+  for (size_t i = 0; i < pool->count; i++) {
+    pool->occupied[i] = (i < w);
+    if (++pool->generations[i] == 0)
+      pool->generations[i]++;
+  }
+  pool->count = w;
+  pool->unoccupied_count = 0;
+}

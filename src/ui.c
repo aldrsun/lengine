@@ -1357,7 +1357,8 @@ void le_ui_mouse_hover_element_get(le_ui_system_addr ui_system_addr,
           if (button.callback_hover) {
             button.callback_hover(&button.hover_data);
 
-            // callbacks can change their data through the pointer they are given
+            // callbacks can change their data through the pointer they are
+            // given
             element = le_ui_element_get(current_hovered);
             if (element) {
               element->button.hover_data = button.hover_data;

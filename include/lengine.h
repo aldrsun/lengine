@@ -3,7 +3,8 @@
 
 /*
   le_manager_*_reset also clears generations.
-    so lengine assumes nothing keeps le_*_addr once le_manager_*_reset is called.
+    so lengine assumes nothing keeps le_*_addr once le_manager_*_reset is
+  called.
 
 */
 

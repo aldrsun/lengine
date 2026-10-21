@@ -172,8 +172,18 @@ typedef struct {
 } le_render_context;
 
 typedef struct {
+  uint32_t layer;
+  uint32_t creation;
+  lpool_handle context;
+} le_render_context_order_entry;
+
+typedef struct {
   lpool pool_render_context;
+  lpool pool_render_context_order;
   Camera2D camera2d;
+  uint32_t context_creation_count;
+  uint32_t order_version;
+  uint8_t flag_order_dirty;
 } le_render_system;
 
 typedef struct {
