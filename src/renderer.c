@@ -530,6 +530,7 @@ le_render_context_create(le_render_system_addr render_system_addr,
   le_render_context *new_context = le_render_context_get(new_context_addr);
   lpool_init(&new_context->pool_renderable, sizeof(le_renderable));
   new_context->type = type;
+  new_context->flag_hidden = 1;
 
   le_render_context_init_batches(new_context_addr);
   return new_context_addr;
