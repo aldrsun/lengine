@@ -446,6 +446,28 @@ void le_ui_element_enable(le_ui_element_addr ui_element_addr) {
   }
 }
 
+static void le_ui_element_sync_renderable(le_ui_context *ui_context,
+                                          le_ui_element *ui_element) {
+  Vector2 position = ui_element->position;
+  Vector2 size = ui_element->size;
+  Vector2 size_render =
+    le_ui_context_physics_to_render(ui_context, ui_element->size);
+
+  if (size_render.x < 0.0f) {
+    position.x += size.x;
+    size_render.x = -size_render.x;
+  }
+  if (size_render.y < 0.0f) {
+    position.y += size.y;
+    size_render.y = -size_render.y;
+  }
+
+  le_renderable_ui_set_position(
+      ui_element->renderable_addr,
+      le_ui_context_physics_to_render(ui_context, position));
+  le_renderable_ui_set_size(ui_element->renderable_addr, size_render);
+}
+
 void le_ui_element_set_position(le_ui_element_addr ui_element_addr,
                                 Vector2 position) {
   le_ui_context *ui_context = le_ui_context_get(ui_element_addr.context_addr);
@@ -467,13 +489,16 @@ void le_ui_element_set_position(le_ui_element_addr ui_element_addr,
                                position);
   }
 
+  ui_element->position = position;
+
   if (ui_element->flag_renderable_exists) {
+    le_ui_element_sync_renderable(ui_context, ui_element);
+   /*
     le_renderable_ui_set_position(
         ui_element->renderable_addr,
         le_ui_context_physics_to_render(ui_context, position));
+        */
   }
-
-  ui_element->position = position;
 }
 
 void le_ui_element_move(le_ui_element_addr ui_element_addr,
@@ -497,13 +522,16 @@ void le_ui_element_move(le_ui_element_addr ui_element_addr,
                        displacement);
   }
 
+  ui_element->position = Vector2Add(ui_element->position, displacement);
+
   if (ui_element->flag_renderable_exists) {
+    le_ui_element_sync_renderable(ui_context, ui_element);
+    /*
     le_renderable_ui_move(
         ui_element->renderable_addr,
         le_ui_context_physics_to_render(ui_context, displacement));
+        */
   }
-
-  ui_element->position = Vector2Add(ui_element->position, displacement);
 }
 
 void le_ui_element_set_size(le_ui_element_addr ui_element_addr, Vector2 size) {
@@ -530,12 +558,15 @@ void le_ui_element_set_size(le_ui_element_addr ui_element_addr, Vector2 size) {
     le_ui_element_set_size(ui_element->button_double_state.buttons[1], size);
   }
 
-  if (ui_element->flag_renderable_exists) {
-    le_renderable_ui_set_size(ui_element->renderable_addr,
-                              le_ui_context_size_to_render(ui_context, size));
-  }
-
   ui_element->size = size;
+
+  if (ui_element->flag_renderable_exists) {
+    le_ui_element_sync_renderable(ui_context, ui_element);
+    /*
+    le_renderable_ui_set_size(ui_element->renderable_addr,
+    le_ui_context_size_to_render(ui_context, size));
+    */
+  }
 }
 
 // { ANIMATION
