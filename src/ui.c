@@ -255,7 +255,7 @@ le_ui_context_addr le_ui_context_create(le_ui_system_addr ui_system_addr) {
   new_ui_context->render_context_addr = le_render_context_create(
       ui_system->render_system_addr, LE_RENDER_CONTEXT_2D);
 
-  new_ui_context->flag_handle_events = 1;
+  new_ui_context->flag_handle_events = 0;
 
   return new_context_addr;
 }
