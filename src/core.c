@@ -8,11 +8,13 @@
 #include "mouse.h"
 #include "renderer.h"
 #include "scene.h"
+#include "text.h"
 #include "timer.h"
 #include "ui.h"
 
-Color le_background_color = LIGHTGRAY;
-Color le_draw_fps_color = GREEN;
+static Color le_background_color = LIGHTGRAY;
+static int le_show_fps = 0;
+static Color le_draw_fps_color = GREEN;
 void le_color_set_background(Color color) { le_background_color = color; }
 void le_color_set_draw_fps(Color color) { le_draw_fps_color = color; }
 
@@ -30,8 +32,16 @@ void le_initialize(int width, int height, const char *title,
   le_scene_make_active(scene_addr);
   le_scene_manager.flag_scene_changed = 0;
   InitWindow(width, height, title);
+  le_text_init();
   le_render_manager_apply_window_size(
       (Vector2){GetScreenWidth(), GetScreenHeight()});
+}
+
+static inline void le_draw_fps(void) {
+  if (!le_show_fps)
+    return;
+  le_text_draw(0, 18, TextFormat("%d FPS", GetFPS()), (Vector2){12, 10},
+               le_draw_fps_color);
 }
 
 void le_run(void) {
@@ -72,7 +82,7 @@ void le_run(void) {
     le_render_system_render(scene->render_system_addr);
 
     BeginMode2D(le_render_manager.window_camera);
-    DrawText(TextFormat("%d FPS", GetFPS()), 50, 50, 20, le_draw_fps_color);
+    le_draw_fps();
     EndMode2D();
 
     EndDrawing();

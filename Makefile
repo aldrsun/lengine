@@ -8,6 +8,8 @@ DEPS   = $(C_OBJS:.o=.d)
 
 LIB_NAME = $(BUILD_DIR)/liblengine.a
 
+PKGS = raylib freetype2 harfbuzz
+
 CC = gcc
 CFLAGS = -Wall -Wextra \
 	 -Wstrict-prototypes \
@@ -15,9 +17,10 @@ CFLAGS = -Wall -Wextra \
          -std=gnu11 \
 	 -DLE_DEBUG \
 	 -fno-math-errno -fno-trapping-math \
+	 $(shell pkg-config --cflags $(PKGS)) \
          -MMD -MP
 
-LDFLAGS = -lraylib -lm
+LDFLAGS = $(shell pkg-config --libs $(PKGS)) -lm
 
 SANITIZE ?= 0
 ifeq ($(SANITIZE), 1)
