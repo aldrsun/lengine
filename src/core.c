@@ -9,6 +9,7 @@
 #include "renderer.h"
 #include "scene.h"
 #include "text.h"
+#include "sound.h"
 #include "timer.h"
 #include "ui.h"
 
@@ -33,6 +34,7 @@ void le_initialize(int width, int height, const char *title,
   le_scene_manager.flag_scene_changed = 0;
   InitWindow(width, height, title);
   le_text_init();
+  le_sound_init();
   le_render_manager_apply_window_size(
       (Vector2){GetScreenWidth(), GetScreenHeight()});
 }
@@ -101,6 +103,8 @@ void le_shutdown(void) {
                shutdown_function_error);
     }
   }
+  le_sound_shutdown();
+  le_text_shutdown();
   CloseWindow();
   TraceLog(LOG_DEBUG, "shutdown process finished");
 }
