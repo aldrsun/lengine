@@ -28,6 +28,8 @@ void lpool_remove(lpool *pool, lpool_handle handle);
 void lpool_clear(lpool *pool);
 void lpool_free(lpool *pool);
 
+void lpool_copy(lpool *dst, const lpool *src);
+
 void lpool_sort(lpool *pool, int (*cmp)(const void *, const void *));
 
 // { STATIC INLINES

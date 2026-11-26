@@ -159,6 +159,32 @@ void lpool_free(lpool *pool) {
   *pool = (lpool){0};
 }
 
+void lpool_copy(lpool *dst, const lpool *src) {
+  if (!src->flag_initialized) {
+    LE_ERROR_CRITICAL("lpool_copy: source pool is uninitialized");
+    return;
+  }
+  if (dst == src) {
+    return;
+  }
+  if (dst->flag_initialized) {
+    lpool_free(dst);
+  }
+
+  *dst = *src;
+  const size_t capacity = src->capacity;
+  const size_t unoccupied_capacity = src->unoccupied_capacity;
+  dst->elements = le_malloc(src->element_size * capacity);
+  dst->generations = le_malloc(sizeof(uint32_t) * capacity);
+  dst->occupied = le_malloc(sizeof(uint8_t) * capacity);
+  dst->unoccupied_list = le_malloc(sizeof(size_t) * unoccupied_capacity);
+  memcpy(dst->elements, src->elements, src->element_size * capacity);
+  memcpy(dst->generations, src->generations, sizeof(uint32_t) * capacity);
+  memcpy(dst->occupied, src->occupied, sizeof(uint8_t) * capacity);
+  memcpy(dst->unoccupied_list, src->unoccupied_list,
+         sizeof(size_t) * unoccupied_capacity);
+}
+
 void lpool_sort(lpool *pool, int (*cmp)(const void *, const void *)) {
   if (!pool->flag_initialized) {
     LE_ERROR_CRITICAL("lpool_sort: pool is uninitialized");
