@@ -11,6 +11,9 @@
 #include "lerror.h"
 #include "lmemory.h"
 #include "resource.h"
+#include "text.h"
+
+// TODO : Make organization clear
 
 static void le_renderable_remove_ptr(le_renderable *renderable);
 
@@ -530,10 +533,61 @@ le_render_context_create(le_render_system_addr render_system_addr,
   le_render_context *new_context = le_render_context_get(new_context_addr);
   lpool_init(&new_context->pool_renderable, sizeof(le_renderable));
   new_context->type = type;
+  new_context->camera = LE_RENDER_CAMERA_VIRTUAL;
   new_context->flag_hidden = 1;
 
   le_render_context_init_batches(new_context_addr);
   return new_context_addr;
+}
+
+le_render_context_addr
+le_render_context_create_custom(le_render_system_addr render_system_addr,
+                                void (*draw)(void *data), void *data) {
+  le_render_context_addr addr =
+      le_render_context_create(render_system_addr, LE_RENDER_CONTEXT_CUSTOM);
+  le_render_context *context = le_render_context_get(addr);
+  if (!context) {
+    return addr;
+  }
+  context->custom.draw = draw;
+  context->custom.data = data;
+  context->camera = LE_RENDER_CAMERA_SCREEN;
+  return addr;
+}
+
+void le_render_context_set_camera(le_render_context_addr render_context_addr,
+                                  le_render_camera camera) {
+  le_render_context *render_context =
+      le_render_context_get(render_context_addr);
+  if (!render_context) {
+    LE_ERROR_CRITICAL(
+        "le_render_context_set_camera: render_context does not exist");
+    return;
+  }
+  render_context->camera = camera;
+}
+
+void le_render_context_set_layer(le_render_context_addr render_context_addr,
+                                 uint32_t layer) {
+  le_render_system *render_system =
+      le_render_system_get(render_context_addr.system_addr);
+  if (!render_system) {
+    LE_ERROR_CRITICAL(
+        "le_render_context_set_layer: render_system does not exist");
+    return;
+  }
+  lpool *order = &render_system->pool_render_context_order;
+  for (size_t i = 0; i < order->count; i++) {
+    le_render_context_order_entry *entry = lpool_get_at(order, i);
+    if (entry &&
+        lpool_handle_equal(entry->context, render_context_addr.context)) {
+      entry->layer = layer;
+      render_system->flag_order_dirty = 1;
+      return;
+    }
+  }
+  LE_ERROR_CRITICAL("le_render_context_set_layer: render_context does not "
+                    "exist");
 }
 
 void le_render_context_make_active(le_render_context_addr render_context_addr) {
@@ -696,9 +750,6 @@ le_renderable_create_bulk(le_render_context_addr context_addr, size_t count) {
 
 static void le_renderable_remove_ptr(le_renderable *renderable) {
   switch (renderable->type) {
-  case LE_RENDERABLE_BUTTON:
-    le_renderable_button_reset(&renderable->button);
-    break;
   case LE_RENDERABLE_TEXT:
     le_renderable_text_reset(&renderable->text);
     break;
@@ -761,9 +812,6 @@ Vector2 le_renderable_ui_get_position(le_renderable_addr renderable_addr) {
   case LE_RENDERABLE_TEXT:
     return renderable->text.position;
     break;
-  case LE_RENDERABLE_BUTTON:
-    return renderable->button.position;
-    break;
   default:
     LE_ERROR_CRITICAL("Unhandled type for renderable_set_position");
     return (Vector2){0};
@@ -789,9 +837,6 @@ void le_renderable_ui_set_position(le_renderable_addr renderable_addr,
   case LE_RENDERABLE_TEXT:
     le_renderable_text_set_position(&renderable->text, position);
     break;
-  case LE_RENDERABLE_BUTTON:
-    le_renderable_button_set_position(&renderable->button, position);
-    break;
   default:
     LE_ERROR_CRITICAL("Unhandled type for renderable_set_position");
     return;
@@ -814,9 +859,6 @@ void le_renderable_ui_move(le_renderable_addr renderable_addr,
     break;
   case LE_RENDERABLE_TEXT:
     le_renderable_text_move(&renderable->text, displacement);
-    break;
-  case LE_RENDERABLE_BUTTON:
-    le_renderable_button_move(&renderable->button, displacement);
     break;
   default:
     LE_ERROR_CRITICAL("Unhandled type for renderable_move");
@@ -841,9 +883,6 @@ void le_renderable_ui_set_size(le_renderable_addr renderable_addr,
     break;
   case LE_RENDERABLE_TEXT:
     le_renderable_text_set_size(&renderable->text, size);
-    break;
-  case LE_RENDERABLE_BUTTON:
-    le_renderable_button_set_size(&renderable->button, size);
     break;
   default:
     LE_ERROR_CRITICAL("Unhandled type for renderable_set_size");
@@ -884,125 +923,6 @@ void le_renderable_text_set_size(__attribute__((unused))
   LE_ERROR_CRITICAL("le_renderable_text_set_size did not implement yet");
 }
 
-static void le_renderable_button_center_text(le_renderable_button *button) {
-  if (button->render_type != LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR ||
-      !button->render_data) {
-    return;
-  }
-  le_renderable_button_render_type_color *color_data =
-      (le_renderable_button_render_type_color *)button->render_data;
-
-  Vector2 text_size = {0.0f, 0.0f};
-  if (color_data->text) {
-    text_size = MeasureTextEx(
-        color_data->font ? *color_data->font : GetFontDefault(),
-        color_data->text, color_data->font_size, color_data->font_spacing);
-  }
-  color_data->text_relative_position.x = (button->size.x - text_size.x) / 2;
-  color_data->text_relative_position.y = (button->size.y - text_size.y) / 2;
-}
-
-void le_renderable_button_initialize(le_renderable_button *button) {
-  if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR) {
-    le_renderable_button_render_type_color *color_data =
-        (le_renderable_button_render_type_color *)button->render_data;
-    color_data->color_current = color_data->color_default;
-    button->state = LE_RENDERABLE_BUTTON_STATE_DEFAULT;
-    le_renderable_button_center_text(button);
-  } else if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE) {
-    ((le_renderable_button_render_type_texture *)button->render_data)->tint =
-        WHITE;
-  }
-}
-
-void le_renderable_button_reset(le_renderable_button *button) {
-  if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR) {
-    if (button->render_data) {
-      le_renderable_button_render_type_color *color_data =
-          (le_renderable_button_render_type_color *)button->render_data;
-      if (color_data->text) {
-        le_free(color_data->text);
-        color_data->text = NULL;
-      }
-      le_free(button->render_data);
-      button->render_data = NULL;
-    }
-  }
-  if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE) {
-    if (button->render_data) {
-      le_free(button->render_data);
-      button->render_data = NULL;
-    }
-  }
-}
-
-void le_renderable_button_set_position(le_renderable_button *button,
-                                       Vector2 position) {
-  button->position = position;
-}
-
-void le_renderable_button_move(le_renderable_button *button,
-                               Vector2 displacement) {
-  button->position.x += displacement.x;
-  button->position.y += displacement.y;
-}
-
-void le_renderable_button_set_size(le_renderable_button *button, Vector2 size) {
-  button->size = size;
-  le_renderable_button_center_text(button);
-}
-
-void le_renderable_button_change_state(
-    le_renderable_addr renderable_addr,
-    le_renderable_button_state button_state) {
-  le_renderable *renderable = le_renderable_get(renderable_addr);
-  if (!renderable || renderable->type != LE_RENDERABLE_BUTTON) {
-    LE_ERROR_CRITICAL("le_renderable_button_change_state: renderable does not "
-                      "exist, or its type is not LE_RENDERABLE_BUTTON");
-    return;
-  }
-  le_renderable_button *button = (le_renderable_button *)&renderable->button;
-  if (button->state == button_state)
-    return;
-
-  if (!button->render_data) {
-    LE_ERROR_CRITICAL(
-        "le_renderable_button_set_size: button->render_data is NULL");
-    return;
-  }
-
-  button->state = button_state;
-  if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR) {
-    le_renderable_button_render_type_color *color_data =
-        (le_renderable_button_render_type_color *)button->render_data;
-    switch (button_state) {
-    case LE_RENDERABLE_BUTTON_STATE_DEFAULT:
-      color_data->color_current = color_data->color_default;
-      break;
-    case LE_RENDERABLE_BUTTON_STATE_HOVERED:
-      color_data->color_current = color_data->color_hover;
-      break;
-    case LE_RENDERABLE_BUTTON_STATE_PRESSED:
-      color_data->color_current = color_data->color_press;
-      break;
-    };
-  } else if (button->render_type == LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE) {
-    le_renderable_button_render_type_texture *texture_data =
-        (le_renderable_button_render_type_texture *)button->render_data;
-    switch (button_state) {
-    case LE_RENDERABLE_BUTTON_STATE_DEFAULT:
-      texture_data->tint = WHITE;
-      break;
-    case LE_RENDERABLE_BUTTON_STATE_HOVERED:
-      texture_data->tint = (Color){210, 210, 210, 255};
-      break;
-    case LE_RENDERABLE_BUTTON_STATE_PRESSED:
-      texture_data->tint = (Color){150, 150, 150, 255};
-      break;
-    };
-  }
-}
-
 void le_render_system_render(le_render_system_addr render_system_addr) {
   le_render_system *render_system = le_render_system_get(render_system_addr);
   if (!render_system) {
@@ -1031,13 +951,22 @@ void le_render_system_render(le_render_system_addr render_system_addr) {
     }
     if (context->type == LE_RENDER_CONTEXT_TYPE_UNDEFINED)
       continue;
-    if (context->flag_use_camera2d) {
+    switch (context->camera) {
+    case LE_RENDER_CAMERA_SCREEN:
+      le_render_context_render_ptr(context);
+      break;
+    case LE_RENDER_CAMERA_WORLD:
       BeginMode2D(render_system->camera2d);
-    } else {
+      le_render_context_render_ptr(context);
+      EndMode2D();
+      break;
+    case LE_RENDER_CAMERA_VIRTUAL:
+    default:
       BeginMode2D(le_render_manager.window_camera);
+      le_render_context_render_ptr(context);
+      EndMode2D();
+      break;
     }
-    le_render_context_render_ptr(context);
-    EndMode2D();
   }
 }
 
@@ -1073,15 +1002,6 @@ void le_render_context_render_ptr(le_render_context *render_context) {
           le_render_text_ex(&renderable->text_ex);
         }
         break;
-      case LE_RENDERABLE_BUTTON:
-        if (renderable->button.render_type ==
-            LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR) {
-          le_render_button_color(&renderable->button);
-        } else if (renderable->button.render_type ==
-                   LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE) {
-          le_render_button_texture(&renderable->button);
-        }
-        break;
       default:
         LE_ERROR_CRITICAL("unhandled 2D renderable type");
         continue;
@@ -1094,6 +1014,10 @@ void le_render_context_render_ptr(le_render_context *render_context) {
   } else if (render_context->type == LE_RENDER_CONTEXT_ALL_RECTANGLE_V) {
     le_rect_renderer_draw(&render_context->rect_renderer,
                           &render_context->pool_renderable);
+  } else if (render_context->type == LE_RENDER_CONTEXT_CUSTOM) {
+    if (render_context->custom.draw) {
+      render_context->custom.draw(render_context->custom.data);
+    }
   } else {
     LE_ERROR_CRITICAL(
         "le_render_context_render_ptr: unhandled render_context type");
@@ -1135,49 +1059,12 @@ void le_render_rectangle_textured(
 }
 
 void le_render_text(le_renderable_text *text) {
-  DrawText(text->text, text->position.x, text->position.y, text->font_size,
-           text->color);
+  le_text_draw(0, (int)text->font_size, text->text, text->position,
+               text->color);
 }
 
 void le_render_text_ex(le_renderable_text_ex *text_ex) {
-  Font *font =
-      &le_resource_manager.systems[le_render_manager.resource_system_addr]
-           .font_list.fonts[text_ex->font]
-           .font;
-  DrawTextEx(*font, text_ex->text, text_ex->position, text_ex->font_size,
-             text_ex->spacing, text_ex->tint);
-}
-
-void le_render_button_color(le_renderable_button *button) {
-  le_renderable_button_render_type_color *color_data =
-      (le_renderable_button_render_type_color *)button->render_data;
-  DrawRectangleV(button->position, button->size, color_data->color_current);
-  if (color_data->border_thickness > 0.001f) {
-    DrawRectangleLinesEx((Rectangle){button->position.x, button->position.y,
-                                     button->size.x, button->size.y},
-                         color_data->border_thickness,
-                         color_data->color_border);
-  }
-  DrawTextEx(
-      color_data->font ? *color_data->font : GetFontDefault(), color_data->text,
-      (Vector2){button->position.x + color_data->text_relative_position.x,
-                button->position.y + color_data->text_relative_position.y},
-      color_data->font_size, color_data->font_spacing,
-      color_data->color_foreground);
-}
-
-void le_render_button_texture(le_renderable_button *button) {
-  Texture2D *texture =
-      &le_resource_manager.systems[le_render_manager.resource_system_addr]
-           .texture_list
-           .textures[((le_renderable_button_render_type_texture *)
-                          button->render_data)
-                         ->texture]
-           .texture;
-  DrawTexturePro(
-      *texture, (Rectangle){0.0f, 0.0f, texture->width, texture->height},
-      (Rectangle){button->position.x, button->position.y, button->size.x,
-                  button->size.y},
-      (Vector2){0.0f, 0.0f}, 0.0f,
-      ((le_renderable_button_render_type_texture *)button->render_data)->tint);
+  const le_text_options options = {.letter_spacing = text_ex->spacing};
+  le_text_draw_ex(text_ex->font, (int)text_ex->font_size, text_ex->text,
+                  text_ex->position, 0, text_ex->tint, &options);
 }

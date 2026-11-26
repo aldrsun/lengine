@@ -9,13 +9,6 @@
 #include "address.h"
 #include "lpool.h"
 
-/*
-  le_render_context order is not very controlled for now, will be improved.
-
-  use render context types "ALL_*" respecting the type's name!
-  line2d and rect2d batches' integration with lpool will be reconsidered.
- */
-
 #define LE_VIRTUAL_RESOLUTION_WIDTH 1920
 #define LE_VIRTUAL_RESOLUTION_HEIGHT 1080
 
@@ -28,7 +21,6 @@ typedef enum {
   LE_RENDERABLE_RECTANGLE_TEXTURED,
   LE_RENDERABLE_TEXT,
   LE_RENDERABLE_TEXT_EX,
-  LE_RENDERABLE_BUTTON,
 } le_renderable_type;
 
 typedef struct {
@@ -75,45 +67,6 @@ typedef struct {
   char *text;
 } le_renderable_text_ex;
 
-typedef enum {
-  LE_RENDERABLE_BUTTON_STATE_DEFAULT,
-  LE_RENDERABLE_BUTTON_STATE_HOVERED,
-  LE_RENDERABLE_BUTTON_STATE_PRESSED
-} le_renderable_button_state;
-
-typedef enum {
-  LE_RENDERABLE_BUTTON_RENDER_TYPE_COLOR,
-  LE_RENDERABLE_BUTTON_RENDER_TYPE_TEXTURE,
-} le_renderable_button_render_type;
-
-typedef struct {
-  Vector2 text_relative_position;
-  float font_size;
-  float font_spacing;
-  float border_thickness;
-  Color color_border;
-  Color color_current;
-  Color color_default;
-  Color color_hover;
-  Color color_press;
-  Color color_foreground;
-  char *text;
-  Font *font;
-} le_renderable_button_render_type_color;
-
-typedef struct {
-  Color tint;
-  le_texture_label texture;
-} le_renderable_button_render_type_texture;
-
-typedef struct {
-  Vector2 position;
-  Vector2 size;
-  le_renderable_button_render_type render_type;
-  void *render_data;
-  le_renderable_button_state state;
-} le_renderable_button;
-
 typedef struct {
   union {
     le_renderable_line2d line2d;
@@ -122,7 +75,6 @@ typedef struct {
     le_renderable_rectangle_textured rectangle_textured;
     le_renderable_text text;
     le_renderable_text_ex text_ex;
-    le_renderable_button button;
   };
   le_renderable_type type;
   uint8_t flag_hidden;
@@ -133,7 +85,19 @@ typedef enum {
   LE_RENDER_CONTEXT_2D,
   LE_RENDER_CONTEXT_ALL_LINE2D,
   LE_RENDER_CONTEXT_ALL_RECTANGLE_V,
+  LE_RENDER_CONTEXT_CUSTOM,
 } le_render_context_type;
+
+typedef enum {
+  LE_RENDER_CAMERA_VIRTUAL = 0,
+  LE_RENDER_CAMERA_WORLD,
+  LE_RENDER_CAMERA_SCREEN,
+} le_render_camera;
+
+typedef struct {
+  void (*draw)(void *data);
+  void *data;
+} le_render_custom;
 
 typedef struct {
   float x, y;
@@ -166,9 +130,10 @@ typedef struct {
   union {
     le_line_renderer2d line_renderer;
     le_rect_renderer2d rect_renderer;
+    le_render_custom custom;
   };
+  le_render_camera camera;
   uint8_t flag_hidden;
-  uint8_t flag_use_camera2d;
 } le_render_context;
 
 typedef struct {
@@ -211,6 +176,13 @@ void le_render_system_zero_init(le_render_system *render_system);
 le_render_context_addr
 le_render_context_create(le_render_system_addr system_addr,
                          le_render_context_type type);
+le_render_context_addr
+le_render_context_create_custom(le_render_system_addr system_addr,
+                                void (*draw)(void *data), void *data);
+void le_render_context_set_camera(le_render_context_addr context_addr,
+                                  le_render_camera camera);
+void le_render_context_set_layer(le_render_context_addr context_addr,
+                                 uint32_t layer);
 void le_render_context_make_active(le_render_context_addr context_addr);
 void le_render_context_make_deactive(le_render_context_addr context_addr);
 void le_render_context_remove(le_render_context_addr render_context_addr);
@@ -246,16 +218,6 @@ void le_renderable_text_set_size(le_renderable_text *text, Vector2 size);
 
 void le_renderable_text_ex_reset(le_renderable_text_ex *text_ex);
 
-void le_renderable_button_initialize(le_renderable_button *button);
-void le_renderable_button_reset(le_renderable_button *button);
-void le_renderable_button_set_position(le_renderable_button *button,
-                                       Vector2 position);
-void le_renderable_button_move(le_renderable_button *button,
-                               Vector2 displacement);
-void le_renderable_button_set_size(le_renderable_button *button, Vector2 size);
-void le_renderable_button_change_state(le_renderable_addr renderable_addr,
-                                       le_renderable_button_state button_state);
-
 void le_render_system_render(le_render_system_addr system_addr);
 void le_render_context_render_ptr(le_render_context *context);
 
@@ -267,8 +229,6 @@ void le_render_rectangle_textured(
     le_renderable_rectangle_textured *rectangle_textured);
 void le_render_text(le_renderable_text *text);
 void le_render_text_ex(le_renderable_text_ex *text_ex);
-void le_render_button_color(le_renderable_button *button);
-void le_render_button_texture(le_renderable_button *button);
 
 // { STATIC INLINES
 static inline le_render_system *

@@ -4,6 +4,7 @@
 
 #include "animation.h"
 #include "event.h"
+#include "gfx.h"
 #include "keyboard.h"
 #include "mouse.h"
 #include "renderer.h"
@@ -33,7 +34,9 @@ void le_initialize(int width, int height, const char *title,
   le_scene_make_active(scene_addr);
   le_scene_manager.flag_scene_changed = 0;
   InitWindow(width, height, title);
+  le_gfx_init();
   le_text_init();
+  le_ui_init();
   le_sound_init();
   le_render_manager_apply_window_size(
       (Vector2){GetScreenWidth(), GetScreenHeight()});
@@ -52,6 +55,7 @@ void le_run(void) {
     le_scene *scene = le_scene_get_active();
     le_mouse_events_dispatch();
     le_keyboard_events_dispatch();
+    le_ui_begin_frame(dt);
     le_animation_system_update_animations(scene->animation_system_addr, dt);
     le_event_system_events_handle(scene->event_system_addr);
     if (WindowShouldClose()) {
@@ -77,14 +81,14 @@ void le_run(void) {
           (Vector2){GetScreenWidth(), GetScreenHeight()});
     }
 
-    le_ui_system_apply_element_remove(scene->ui_system_addr);
-
     BeginDrawing();
+    le_gfx_begin_frame();
     ClearBackground(le_background_color);
     le_render_system_render(scene->render_system_addr);
 
     BeginMode2D(le_render_manager.window_camera);
     le_draw_fps();
+    le_gfx_end_frame();
     EndMode2D();
 
     EndDrawing();
@@ -104,7 +108,9 @@ void le_shutdown(void) {
     }
   }
   le_sound_shutdown();
+  le_ui_shutdown();
   le_text_shutdown();
+  le_gfx_shutdown();
   CloseWindow();
   TraceLog(LOG_DEBUG, "shutdown process finished");
 }

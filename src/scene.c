@@ -17,7 +17,6 @@ le_scene_addr le_scene_create(void (*update)(void *variable, float dt),
                               le_event_system_addr event_system_addr,
                               le_render_system_addr render_system_addr,
                               le_animation_system_addr animation_system_addr,
-                              le_ui_system_addr ui_system_addr,
                               le_timer_system_addr timer_system_addr) {
   if (!le_scene_manager.scenes) {
     le_scene_manager.scenes = (le_scene *)le_malloc(sizeof(le_scene) * 1);
@@ -37,7 +36,6 @@ le_scene_addr le_scene_create(void (*update)(void *variable, float dt),
       .event_system_addr = event_system_addr,
       .render_system_addr = render_system_addr,
       .animation_system_addr = animation_system_addr,
-      .ui_system_addr = ui_system_addr,
       .timer_system_addr = timer_system_addr,
   };
 
@@ -50,18 +48,14 @@ void le_scene_make_active(le_scene_addr scene_addr) {
 
   le_scene_manager.active_scene_addr = scene_addr;
 
-  le_ui_event_state = (le_ui_event_data){0};
-
   le_scene *scene = le_scene_get(scene_addr);
   le_mouse_events_set_system(scene->event_system_addr);
-  if (le_ui_listeners.flag_listeners_registered) {
-    le_ui_listeners_remove();
-  }
-  le_ui_listeners_register(scene->ui_system_addr, scene->event_system_addr);
   le_keyboard_events_set_system(scene->event_system_addr);
+  le_ui_layer_invalidate();
 }
 
 le_scene *le_scene_get(le_scene_addr scene_addr) {
+  // TODO : use lpool
 #ifdef LE_DEBUG
   LE_BOUNDS_CHECK(le_scene_manager.count <= scene_addr, "scene", "scene_get");
 #endif // LE_DEBUG
@@ -72,4 +66,9 @@ le_scene *le_scene_get_active(void) {
   return &le_scene_manager.scenes[le_scene_manager.active_scene_addr];
 }
 
-void le_scene_clear(void) { free(le_scene_manager.scenes); }
+void le_scene_manager_clear(void) {
+  if(le_scene_manager.scenes) {
+    free(le_scene_manager.scenes);
+  }
+  le_scene_manager = (le_scene_list){0};
+}
