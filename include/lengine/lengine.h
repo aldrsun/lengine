@@ -15,6 +15,7 @@
 #include "custom_data.h"
 #include "event.h"
 #include "file.h"
+#include "gfx.h"
 #include "keyboard.h"
 #include "lerror.h"
 #include "lmemory.h"
@@ -22,6 +23,8 @@
 #include "renderer.h"
 #include "resource.h"
 #include "scene.h"
+#include "sound.h"
+#include "text.h"
 #include "timer.h"
 #include "ui.h"
 
