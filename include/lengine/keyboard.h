@@ -7,6 +7,7 @@
 
 #define LE_KEYBOARD_MAX_PRESSED_KEY_RECORD 16
 #define LE_KEYBOARD_MAX_BINDINGS 256
+#define LE_KEYBOARD_MAX_TYPED 32
 
 typedef enum {
   LE_KEY_STATE_NULL,
@@ -34,6 +35,8 @@ typedef struct {
   size_t binding_count;
   le_keyboard_pressed_key_record pressed_key_record;
   le_keyboard_key_binding bindings[LE_KEYBOARD_MAX_BINDINGS];
+  size_t typed_count;
+  int typed[LE_KEYBOARD_MAX_TYPED];
 } le_keyboard_events_state;
 
 extern le_keyboard_events_state le_keyboard_events_manager;
@@ -50,5 +53,8 @@ void le_keyboard_binding_remove(KeyboardKey key,
                                 size_t event_type);
 
 void le_keyboard_events_dispatch(void);
+
+// use this, GetCharPressed() is already emptied
+size_t le_keyboard_get_typed(int *out, size_t max);
 
 #endif // LE_KEYBOARD_H

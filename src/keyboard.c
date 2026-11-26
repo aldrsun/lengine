@@ -156,8 +156,13 @@ void le_keyboard_events_dispatch(void) {
     keycode = GetKeyPressed();
   }
 
+  le_keyboard_events_manager.typed_count = 0;
   int codepoint = GetCharPressed();
   while (codepoint > 0) {
+    if (le_keyboard_events_manager.typed_count < LE_KEYBOARD_MAX_TYPED) {
+      le_keyboard_events_manager
+          .typed[le_keyboard_events_manager.typed_count++] = codepoint;
+    }
     TraceLog(LOG_DEBUG, "codepoint = %d", codepoint);
     /*
     int utf8_bytes_len = 0;
@@ -176,4 +181,13 @@ void le_keyboard_events_dispatch(void) {
 
     codepoint = GetCharPressed();
   }
+}
+
+size_t le_keyboard_get_typed(int *out, size_t max) {
+  size_t count = le_keyboard_events_manager.typed_count;
+  if (count > max)
+    count = max;
+  for (size_t i = 0; i < count; i++)
+    out[i] = le_keyboard_events_manager.typed[i];
+  return count;
 }
