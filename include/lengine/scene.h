@@ -2,8 +2,8 @@
 #define LE_SCENE_H
 
 #include "address.h"
+#include "lpool.h"
 
-// TODO : use lpool for scenes
 // TODO : think about ui system <-> scene integration again
 
 typedef struct {
@@ -16,10 +16,8 @@ typedef struct {
 } le_scene;
 
 typedef struct {
+  lpool pool_scene;
   le_scene_addr active_scene_addr;
-  size_t count;
-  size_t capacity;
-  le_scene *scenes;
   int flag_scene_changed;
 } le_scene_list;
 

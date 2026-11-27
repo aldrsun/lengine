@@ -1,16 +1,16 @@
 #include "scene.h"
 
-#include <stdlib.h>
-
 #include "address.h"
-#include "container.h"
+#include "lpool.h"
 #include "keyboard.h"
-#include "lmemory.h"
 #include "mouse.h"
 #include "ui.h"
 
-le_scene_list le_scene_manager = (le_scene_list){
-    .count = 0, .capacity = 0, .scenes = NULL, .active_scene_addr = 0};
+le_scene_list le_scene_manager = (le_scene_list){0};
+
+static void le_scene_init(void) {
+  lpool_init(&le_scene_manager.pool_scene, sizeof(le_scene));
+}
 
 le_scene_addr le_scene_create(void (*update)(void *variable, float dt),
                               void *update_variable,
@@ -18,19 +18,13 @@ le_scene_addr le_scene_create(void (*update)(void *variable, float dt),
                               le_render_system_addr render_system_addr,
                               le_animation_system_addr animation_system_addr,
                               le_timer_system_addr timer_system_addr) {
-  if (!le_scene_manager.scenes) {
-    le_scene_manager.scenes = (le_scene *)le_malloc(sizeof(le_scene) * 1);
-    le_scene_manager.count = 0;
-    le_scene_manager.capacity = 1;
-  } else if (le_scene_manager.count == le_scene_manager.capacity) {
-    le_scene_manager.scenes = (le_scene *)le_realloc(
-        le_scene_manager.scenes,
-        sizeof(le_scene) * le_scene_manager.capacity * 2);
-    le_scene_manager.capacity *= 2;
+  if (!le_scene_manager.pool_scene.flag_initialized) {
+    le_scene_init();
   }
 
-  le_scene_addr new_scene_addr = le_scene_manager.count;
-  le_scene_manager.scenes[new_scene_addr] = (le_scene){
+  lpool_handle new_scene_handle = lpool_add(&le_scene_manager.pool_scene);
+  le_scene *new_scene = (le_scene*)lpool_get(&le_scene_manager.pool_scene, new_scene_handle);
+  *new_scene = (le_scene){
       .update = update,
       .update_variable = update_variable,
       .event_system_addr = event_system_addr,
@@ -39,8 +33,7 @@ le_scene_addr le_scene_create(void (*update)(void *variable, float dt),
       .timer_system_addr = timer_system_addr,
   };
 
-  le_scene_manager.count++;
-  return new_scene_addr;
+  return new_scene_handle;
 }
 
 void le_scene_make_active(le_scene_addr scene_addr) {
@@ -55,20 +48,15 @@ void le_scene_make_active(le_scene_addr scene_addr) {
 }
 
 le_scene *le_scene_get(le_scene_addr scene_addr) {
-  // TODO : use lpool
-#ifdef LE_DEBUG
-  LE_BOUNDS_CHECK(le_scene_manager.count <= scene_addr, "scene", "scene_get");
-#endif // LE_DEBUG
-  return &le_scene_manager.scenes[scene_addr];
+  return lpool_get(&le_scene_manager.pool_scene, scene_addr);
 }
 
 le_scene *le_scene_get_active(void) {
-  return &le_scene_manager.scenes[le_scene_manager.active_scene_addr];
+  return lpool_get(&le_scene_manager.pool_scene, le_scene_manager.active_scene_addr);
 }
 
 void le_scene_manager_clear(void) {
-  if(le_scene_manager.scenes) {
-    free(le_scene_manager.scenes);
-  }
-  le_scene_manager = (le_scene_list){0};
+  lpool_clear(&le_scene_manager.pool_scene);
+  le_scene_manager.active_scene_addr = (le_scene_addr){0, 0};
+  le_scene_manager.flag_scene_changed = 0;
 }
