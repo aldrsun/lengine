@@ -463,7 +463,7 @@ void le_render_system_remove(le_render_system_addr render_system_addr) {
   }
   le_render_system_reset(render_system_addr);
   lpool_free(&render_system->pool_render_context);
-  le_free(&render_system->pool_render_context_order);
+  lpool_free(&render_system->pool_render_context_order);
   lpool_remove(&le_render_manager.pool_render_system, render_system_addr);
 }
 
