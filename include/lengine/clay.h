@@ -1,3 +1,11 @@
+/*
+    lengine: this is Clay's clay.h from https://github.com/nicbarker/clay
+    at commit 139802baaa14, reformatted with lengine's .clang-format.
+    Apart from the formatting, the code is unchanged. Clay is licensed
+    under the zlib/libpng license; see the notice at the end of this file
+    and licenses/clay.txt.
+*/
+
 // VERSION: 0.14
 
 /*
